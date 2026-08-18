@@ -1,0 +1,46 @@
+# Visual Studio / MSBuild
+.vs/
+[Bb]in/
+[Oo]bj/
+build/
+out/
+*.user
+*.suo
+*.sdf
+*.opendb
+*.VC.db
+*.VC.opendb
+*.aps
+*.ilk
+*.pdb
+*.idb
+*.tlog
+*.log
+*.lastbuildstate
+*.recipe
+
+# NuGet
+packages/
+*.nupkg
+*.snupkg
+
+# vcpkg（マニフェストモードの中間生成物）
+vcpkg_installed/
+
+# C++/WinRT の生成物
+Generated Files/
+*.winmd
+
+# テスト用 fixture PDF は tools/New-FixturePdf.ps1 で生成する。
+# ただし locked.pdf だけは生成困難なためコミット対象（§5.3）。
+tests/fixtures/*.pdf
+!tests/fixtures/locked.pdf
+
+# CLI / テストの一時出力
+tests/out/
+*.png.tmp
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
