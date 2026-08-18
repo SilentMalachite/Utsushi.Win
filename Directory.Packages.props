@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NuGet バージョン集中管理（CLAUDE.md §4.1 / §6.2）。
+  版数を書いてよいのはこのファイルだけ。各 .vcxproj は <PackageReference Include="..." /> のみ書く。
+  依存の追加は事前承認制。現在の許可済み: Microsoft.WindowsAppSDK / Microsoft.Windows.CppWinRT。
+  Catch2 は NuGet に存在しないため vcpkg マニフェスト（vcpkg.json）で取得する。
+-->
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ADR 001 で 2.3.x 系最新安定版に固定。2.4.0 へ上げる場合は新規 ADR が必要。 -->
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.3.1" />
+    <PackageVersion Include="Microsoft.Windows.CppWinRT" Version="2.0.250303.1" />
+  </ItemGroup>
+</Project>

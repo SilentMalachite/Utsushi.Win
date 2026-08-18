@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  全プロジェクト共通のビルド設定（CLAUDE.md §5.5）。
+  .vcxproj からも Microsoft.Cpp.Default.props → Microsoft.Common.props 経由で
+  自動的にインポートされる。個別プロジェクトでの上書きは原則禁止。
+-->
+<Project>
+
+  <PropertyGroup>
+    <!-- リポジトリのルート。各 .vcxproj の OutDir/IntDir はこれを基点にする。 -->
+    <UtsushiRoot>$(MSBuildThisFileDirectory)</UtsushiRoot>
+
+    <!-- x64 のみをサポートする（CLAUDE.md §7 Phase 0）。 -->
+    <Platforms>x64</Platforms>
+
+    <!-- 実測値に基づく（ADR 001）。最低動作は Windows 10 1809 = 10.0.17763.0。 -->
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>
+    <PlatformToolset>v145</PlatformToolset>
+
+    <!-- NuGet はバージョン集中管理（Directory.Packages.props）に一本化する。 -->
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <!--
+    CLAUDE.md §5.5: /std:c++20 /permissive- /W4 /WX /EHsc /utf-8 /Zc:__cplusplus /MP
+    警告はエラー。抑制する場合は該当箇所に #pragma warning(push/disable/pop) と理由を書く。
+  -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <ConformanceMode>true</ConformanceMode>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <SDLCheck>true</SDLCheck>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+
+</Project>

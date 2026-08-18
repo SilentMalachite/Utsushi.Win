@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "utsushi-win",
+  "version-string": "0.1.0",
+  "description": "複数ページ PDF を PNG に変換する Windows デスクトップアプリ",
+  "license": "MIT",
+  "dependencies": [
+    "catch2"
+  ]
+}
