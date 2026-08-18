@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{484403AA-BED0-4BC9-84D7-5410B5D613AE}</ProjectGuid>
+    <RootNamespace>UtsushiCoreTests</RootNamespace>
+    <Keyword>Win32Proj</Keyword>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup>
+    <OutDir>$(UtsushiRoot)build\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(UtsushiRoot)build\obj\$(Platform)\$(Configuration)\$(MSBuildProjectName)\</IntDir>
+
+    <!--
+      vcpkg マニフェストモードで復元した Catch2 を参照する（tools\Restore-Vcpkg.ps1）。
+      VS 同梱 vcpkg の MSBuild 統合は VS の絶対パスに依存し CI で壊れやすいため、
+      統合 props は使わずここで明示的に参照する。
+    -->
+    <VcpkgTriplet>x64-windows-static-md</VcpkgTriplet>
+    <VcpkgInstalledDir>$(UtsushiRoot)vcpkg_installed\$(VcpkgTriplet)\</VcpkgInstalledDir>
+    <VcpkgLibDir Condition="'$(Configuration)'=='Debug'">$(VcpkgInstalledDir)debug\lib\</VcpkgLibDir>
+    <VcpkgLibDir Condition="'$(Configuration)'=='Release'">$(VcpkgInstalledDir)lib\</VcpkgLibDir>
+    <Catch2Lib Condition="'$(Configuration)'=='Debug'">Catch2d.lib</Catch2Lib>
+    <Catch2Lib Condition="'$(Configuration)'=='Release'">Catch2.lib</Catch2Lib>
+    <Catch2MainLib Condition="'$(Configuration)'=='Debug'">Catch2Maind.lib</Catch2MainLib>
+    <Catch2MainLib Condition="'$(Configuration)'=='Release'">Catch2Main.lib</Catch2MainLib>
+  </PropertyGroup>
+
+  <Target Name="EnsureVcpkgRestored" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(VcpkgInstalledDir)include\catch2\catch_test_macros.hpp')"
+           Text="Catch2 が復元されていません。リポジトリのルートで pwsh -File tools\Restore-Vcpkg.ps1 を実行してください。" />
+  </Target>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(UtsushiRoot)src\UtsushiCore\include;$(VcpkgInstalledDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <AdditionalLibraryDirectories>$(VcpkgLibDir);$(VcpkgLibDir)manual-link;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>$(Catch2Lib);$(Catch2MainLib);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="Smoke.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\UtsushiCore\UtsushiCore.vcxproj" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+</Project>
