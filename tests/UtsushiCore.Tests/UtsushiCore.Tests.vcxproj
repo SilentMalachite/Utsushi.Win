@@ -66,6 +66,7 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
+    <ClCompile Include="ErrorsTests.cpp" />
     <ClCompile Include="ExpectedTests.cpp" />
     <ClCompile Include="GeometryTests.cpp" />
     <ClCompile Include="NamingTests.cpp" />

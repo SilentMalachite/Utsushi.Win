@@ -52,6 +52,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ClCompile Include="src\Errors.cpp" />
     <ClCompile Include="src\Geometry.cpp" />
     <ClCompile Include="src\Naming.cpp" />
     <ClCompile Include="src\PageRange.cpp" />
