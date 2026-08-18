@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     vcpkg マニフェスト（vcpkg.json）の依存をリポジトリ内 vcpkg_installed へ復元する。
 
