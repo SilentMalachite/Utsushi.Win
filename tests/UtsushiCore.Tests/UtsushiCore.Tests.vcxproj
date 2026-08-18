@@ -66,6 +66,7 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
+    <ClCompile Include="ExpectedTests.cpp" />
     <ClCompile Include="Smoke.cpp" />
   </ItemGroup>
 

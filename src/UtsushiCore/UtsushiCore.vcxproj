@@ -43,6 +43,7 @@
 
   <ItemGroup>
     <ClInclude Include="include\utsushi\Errors.h" />
+    <ClInclude Include="include\utsushi\Expected.h" />
     <ClInclude Include="include\utsushi\Geometry.h" />
     <ClInclude Include="include\utsushi\Naming.h" />
     <ClInclude Include="include\utsushi\PageRange.h" />
