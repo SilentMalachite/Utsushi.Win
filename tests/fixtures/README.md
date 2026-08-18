@@ -33,17 +33,36 @@ PDF のポイント（1/72 インチ）に 96/72 を掛けたものになる。
 96dpi 指定でも 19200 × 19200 × 4 = 約 1.47GB で `maxPixelBytes`（既定 512MB）を超える。
 どちらの経路でも `DimensionTooLarge` になる。
 
-## `locked.pdf`（未整備）
+## `locked.pdf`
 
-パスワード `test1234` の暗号化 PDF。Phase 2 の `PasswordRequired` / `WrongPassword`
-テストで必要になる。**Phase 0 時点では未整備。**
+利用者パスワード `test1234` の暗号化 PDF。`New-FixturePdf.ps1` が自前で生成する。
+CLAUDE.md §5.3 の但し書き（生成が困難ならコミット済みバイナリで可）は使わず、
+他の fixture と同じく生成物とした。「どう作ったか」が検証できる状態を保つため。
 
-方針は Phase 2 の着手時に決める。候補は 2 つ。
+| 項目 | 値 |
+|---|---|
+| セキュリティハンドラ | 標準（`/Filter /Standard`） |
+| バージョン | `/V 1` `/R 2`（RC4 40bit） |
+| 利用者パスワード | `test1234` |
+| 所有者パスワード | 空（仕様どおり利用者パスワードで代用） |
+| 権限 `/P` | `-1`（すべて許可。開くには利用者パスワードが要る） |
+| `/ID` | 固定 16 バイト（出力を決定的にするため） |
+| 暗号化対象 | 内容ストリーム（オブジェクト 4）のみ。文字列オブジェクトは無い |
 
-1. `New-FixturePdf.ps1` を拡張し、標準セキュリティハンドラ R=2 / V=1（RC4 40bit）を
-   自前実装して生成する。MD5 は .NET の `System.Security.Cryptography.MD5` が使えるので、
-   追加で必要なのは RC4 の実装（数十行）だけ。外部ツール非依存という §5.3 の原則を保てる。
-2. CLAUDE.md §5.3 の但し書きに従い、この 1 つだけ生成済みバイナリをコミットする。
+RC4 と MD5 は PowerShell 内で完結する。MD5 は .NET の
+`System.Security.Cryptography.MD5`、RC4 は `Invoke-Rc4` として実装している。
 
-現時点では 1 を推奨する。理由は、バイナリをコミットすると「どう作ったか」が
-検証できなくなり、fixture の決定性という前提が崩れるため。
+### `Windows.Data.Pdf` での実測挙動
+
+| 開き方 | 結果 |
+|---|---|
+| `LoadFromFileAsync(file)`（パスワード無し） | 失敗 `HRESULT 0x8007052B` |
+| `LoadFromFileAsync(file, "")` | 失敗 `HRESULT 0x8007052B` |
+| `LoadFromFileAsync(file, "wrongpw")` | 失敗 `HRESULT 0x8007052B` |
+| `LoadFromFileAsync(file, "test1234")` | 成功。1 ページ / 793.333 x 1122.667 DIP |
+
+`0x8007052B` は `HRESULT_FROM_WIN32(ERROR_WRONG_PASSWORD)`。
+**パスワード未指定と誤りが同じ HRESULT になる**ため、`PasswordRequired` と
+`WrongPassword` の切り分けは HRESULT では付かない。`PdfRenderer` 側で
+「空パスワードで失敗したら `PasswordRequired`、指定ありで失敗したら `WrongPassword`」
+と判定する（`Errors.cpp` のコメントと同じ方針）。
