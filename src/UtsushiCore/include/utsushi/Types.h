@@ -1,0 +1,66 @@
+#pragma once
+//
+// UtsushiCore の中核となる値型（CLAUDE.md §4.2）。
+// このヘッダは WinRT に一切依存しない。WinRT を触ってよいのは PdfRenderer だけ。
+//
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace utsushi {
+
+// 出力解像度の決め方。
+enum class ScaleMode { Dpi, LongestEdge, Scale };
+
+struct RenderOptions {
+    ScaleMode     mode           = ScaleMode::Dpi;
+    double        dpi            = 150.0;   // mode == Dpi
+    std::uint32_t longestEdgePx  = 2000;    // mode == LongestEdge
+    double        scale          = 1.0;     // mode == Scale
+    std::uint32_t maxEdgePx      = 20000;   // 安全上限（§4.5）
+    std::uint64_t maxPixelBytes  = 512ull * 1024 * 1024;
+    bool          transparentBackground = false;
+};
+
+struct NamingOptions {
+    std::wstring  stem;                 // 空なら入力ファイルの stem
+    std::wstring  separator = L"_";
+    std::uint32_t minDigits  = 0;       // 0 = 総ページ数の桁数から自動決定
+    std::uint32_t startIndex = 1;
+};
+
+struct PixelSize {
+    std::uint32_t width;
+    std::uint32_t height;
+};
+
+enum class ErrorCode {
+    None, FileNotFound, NotAPdf, PasswordRequired, WrongPassword,
+    PageOutOfRange, OutputNotWritable, DimensionTooLarge,
+    OutOfMemory, Canceled, RenderFailed, Unknown
+};
+
+struct PageResult {
+    std::uint32_t         pageNumber;   // 1 始まり（UI 表示と同じ）
+    std::filesystem::path output;
+    PixelSize             size;
+    ErrorCode             error = ErrorCode::None;
+    std::int32_t          hr    = 0;
+};
+
+struct RenderProgress {
+    std::uint32_t completed;
+    std::uint32_t total;
+    std::uint32_t currentPageNumber;
+};
+
+struct RenderReport {
+    std::uint32_t requested = 0;
+    std::uint32_t succeeded = 0;
+    std::uint32_t failed    = 0;
+    bool          canceled  = false;
+    std::vector<PageResult> pages;
+};
+
+} // namespace utsushi
