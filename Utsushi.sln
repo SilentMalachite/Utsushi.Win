@@ -1,0 +1,43 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.9.12105.275
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "UtsushiCore", "src\UtsushiCore\UtsushiCore.vcxproj", "{7330A7F3-DF79-453D-A05B-077195D0D041}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "UtsushiCli", "src\UtsushiCli\UtsushiCli.vcxproj", "{F7C99370-2C50-41CF-96C8-278596068AB9}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "UtsushiApp", "src\UtsushiApp\UtsushiApp.vcxproj", "{E805D588-C2E1-4069-92F8-443A563E6D8A}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "UtsushiCore.Tests", "tests\UtsushiCore.Tests\UtsushiCore.Tests.vcxproj", "{484403AA-BED0-4BC9-84D7-5410B5D613AE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7330A7F3-DF79-453D-A05B-077195D0D041}.Debug|x64.ActiveCfg = Debug|x64
+		{7330A7F3-DF79-453D-A05B-077195D0D041}.Debug|x64.Build.0 = Debug|x64
+		{7330A7F3-DF79-453D-A05B-077195D0D041}.Release|x64.ActiveCfg = Release|x64
+		{7330A7F3-DF79-453D-A05B-077195D0D041}.Release|x64.Build.0 = Release|x64
+		{F7C99370-2C50-41CF-96C8-278596068AB9}.Debug|x64.ActiveCfg = Debug|x64
+		{F7C99370-2C50-41CF-96C8-278596068AB9}.Debug|x64.Build.0 = Debug|x64
+		{F7C99370-2C50-41CF-96C8-278596068AB9}.Release|x64.ActiveCfg = Release|x64
+		{F7C99370-2C50-41CF-96C8-278596068AB9}.Release|x64.Build.0 = Release|x64
+		{E805D588-C2E1-4069-92F8-443A563E6D8A}.Debug|x64.ActiveCfg = Debug|x64
+		{E805D588-C2E1-4069-92F8-443A563E6D8A}.Debug|x64.Build.0 = Debug|x64
+		{E805D588-C2E1-4069-92F8-443A563E6D8A}.Release|x64.ActiveCfg = Release|x64
+		{E805D588-C2E1-4069-92F8-443A563E6D8A}.Release|x64.Build.0 = Release|x64
+		{484403AA-BED0-4BC9-84D7-5410B5D613AE}.Debug|x64.ActiveCfg = Debug|x64
+		{484403AA-BED0-4BC9-84D7-5410B5D613AE}.Debug|x64.Build.0 = Debug|x64
+		{484403AA-BED0-4BC9-84D7-5410B5D613AE}.Release|x64.ActiveCfg = Release|x64
+		{484403AA-BED0-4BC9-84D7-5410B5D613AE}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {0BA1D988-D44E-4351-8030-4839B99DB808}
+	EndGlobalSection
+EndGlobal
