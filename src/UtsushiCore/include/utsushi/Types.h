@@ -35,6 +35,15 @@ struct PixelSize {
     std::uint32_t height;
 };
 
+// PdfPage::Size() が返す 96 DPI 基準の DIP 寸法。
+struct PageSizeDip {
+    double width;
+    double height;
+};
+
+// 出力先に同名ファイルがあったときの扱い（CLAUDE.md §4.5）。既定は Skip。
+enum class OverwritePolicy { Skip, Replace, Rename };
+
 enum class ErrorCode {
     None, FileNotFound, NotAPdf, PasswordRequired, WrongPassword,
     PageOutOfRange, OutputNotWritable, DimensionTooLarge,

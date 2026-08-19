@@ -1,0 +1,136 @@
+#include "TestSupport.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <atomic>
+#include <fstream>
+#include <stdexcept>
+#include <vector>
+
+#include <catch2/reporters/catch_reporter_event_listener.hpp>
+#include <catch2/reporters/catch_reporter_registrars.hpp>
+
+#include <winrt/base.h>
+
+namespace utsushi::testing {
+namespace {
+
+namespace fs = std::filesystem;
+
+fs::path executableDirectory() {
+    std::wstring buffer(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD written =
+            ::GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (written == 0) {
+            throw std::runtime_error("GetModuleFileNameW に失敗しました");
+        }
+        if (written < buffer.size()) {
+            buffer.resize(written);
+            break;
+        }
+        buffer.resize(buffer.size() * 2);
+    }
+    return fs::path(buffer).parent_path();
+}
+
+fs::path findRepoRoot() {
+    for (fs::path dir = executableDirectory(); !dir.empty(); dir = dir.parent_path()) {
+        if (fs::exists(dir / "Utsushi.sln")) {
+            return dir;
+        }
+        if (!dir.has_relative_path()) {
+            break;
+        }
+    }
+    throw std::runtime_error("Utsushi.sln が見つかりません。リポジトリの外から実行していませんか。");
+}
+
+std::uint32_t readBigEndian32(const unsigned char* bytes) {
+    return (static_cast<std::uint32_t>(bytes[0]) << 24) |
+           (static_cast<std::uint32_t>(bytes[1]) << 16) |
+           (static_cast<std::uint32_t>(bytes[2]) << 8) |
+           static_cast<std::uint32_t>(bytes[3]);
+}
+
+// テスト実行の開始時に MTA を初期化する（CLAUDE.md §2.3-4）。
+// Catch2 の main を差し替えずに済むようリスナで行う。
+class ApartmentListener : public Catch::EventListenerBase {
+public:
+    using Catch::EventListenerBase::EventListenerBase;
+
+    void testRunStarting(const Catch::TestRunInfo&) override {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    }
+};
+
+} // namespace
+
+const fs::path& repoRoot() {
+    static const fs::path root = findRepoRoot();
+    return root;
+}
+
+fs::path fixture(const std::wstring& fileName) {
+    return repoRoot() / L"tests" / L"fixtures" / fileName;
+}
+
+TempDirectory::TempDirectory(const std::string& label) {
+    static std::atomic<unsigned> counter{0};
+
+    const auto unique = std::to_string(::GetCurrentProcessId()) + "-" +
+                        std::to_string(counter.fetch_add(1));
+    path_ = fs::temp_directory_path() / "utsushi-tests" / (label + "-" + unique);
+
+    std::error_code ec;
+    fs::remove_all(path_, ec);
+    fs::create_directories(path_);
+}
+
+TempDirectory::~TempDirectory() {
+    std::error_code ec;
+    fs::remove_all(path_, ec);
+}
+
+PixelSize readPngSize(const fs::path& file) {
+    std::ifstream input(file, std::ios::binary);
+    if (!input) {
+        return PixelSize{0u, 0u};
+    }
+
+    unsigned char header[24]{};
+    input.read(reinterpret_cast<char*>(header), sizeof(header));
+    if (input.gcount() != static_cast<std::streamsize>(sizeof(header))) {
+        return PixelSize{0u, 0u};
+    }
+
+    static constexpr unsigned char signature[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    if (!std::equal(std::begin(signature), std::end(signature), header)) {
+        return PixelSize{0u, 0u};
+    }
+    if (!std::equal(header + 12, header + 16, "IHDR")) {
+        return PixelSize{0u, 0u};
+    }
+
+    return PixelSize{readBigEndian32(header + 16), readBigEndian32(header + 20)};
+}
+
+std::vector<fs::path> filesIn(const fs::path& dir) {
+    std::vector<fs::path> files;
+    if (!fs::exists(dir)) {
+        return files;
+    }
+
+    for (const auto& entry : fs::directory_iterator(dir)) {
+        if (entry.is_regular_file()) {
+            files.push_back(entry.path());
+        }
+    }
+    std::sort(files.begin(), files.end());
+    return files;
+}
+
+} // namespace utsushi::testing
+
+CATCH_REGISTER_LISTENER(utsushi::testing::ApartmentListener)

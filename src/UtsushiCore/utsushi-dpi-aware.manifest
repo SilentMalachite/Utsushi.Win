@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  UtsushiCore の PdfRenderer を使う実行ファイルは、必ずこのマニフェストを埋め込むこと。
+
+  理由: プロセスが DPI 非対応だと、PdfPage::RenderToStreamAsync が
+  PdfPageRenderOptions::DestinationWidth にディスプレイの拡大率を掛けた大きさで
+  描画してしまう。実測では 150% 環境で DestinationWidth=1240 に対して 1860px の
+  PNG が出力された。これでは「出力は環境非依存」という不変条件（CLAUDE.md §2.3-2）
+  が崩れ、同じ入力でもマシンによって成果物が変わる。
+
+  PerMonitorV2 を宣言すると DestinationWidth がそのまま物理ピクセル数になる。
+  UtsushiApp は自前の app.manifest で同じ宣言をしている。
+-->
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <assemblyIdentity version="1.0.0.0" name="Utsushi.core"/>
+
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+    </application>
+  </compatibility>
+
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    </windowsSettings>
+  </application>
+</assembly>

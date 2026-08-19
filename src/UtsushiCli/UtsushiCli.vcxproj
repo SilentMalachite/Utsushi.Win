@@ -44,6 +44,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
 
@@ -53,6 +54,19 @@
 
   <ItemGroup>
     <ProjectReference Include="..\UtsushiCore\UtsushiCore.vcxproj" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <!-- 版数は Directory.Packages.props で集中管理する（§6.2）。
+         PdfRenderer だけが WinRT に触れるが、UtsushiApp と同じ C++/WinRT 版を使って
+         射影ヘッダのバージョン差を作らないため、全プロジェクトで同じ参照を持つ。 -->
+    <PackageReference Include="Microsoft.Windows.CppWinRT" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- DPI 非対応プロセスだと DestinationWidth が拡大率倍されるため必須。理由はマニフェスト内のコメント参照。 -->
+    <Manifest Include="$(UtsushiRoot)src\UtsushiCore\utsushi-dpi-aware.manifest" />
   </ItemGroup>
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -61,21 +61,41 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <AdditionalLibraryDirectories>$(VcpkgLibDir);$(VcpkgLibDir)manual-link;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>$(Catch2Lib);$(Catch2MainLib);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(Catch2Lib);$(Catch2MainLib);windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClInclude Include="TestSupport.h" />
+  </ItemGroup>
 
   <ItemGroup>
     <ClCompile Include="ErrorsTests.cpp" />
     <ClCompile Include="ExpectedTests.cpp" />
     <ClCompile Include="GeometryTests.cpp" />
     <ClCompile Include="NamingTests.cpp" />
+    <ClCompile Include="PdfOpenTests.cpp" />
+    <ClCompile Include="PdfRenderTests.cpp" />
+    <ClCompile Include="TestSupport.cpp" />
     <ClCompile Include="PageRangeTests.cpp" />
     <ClCompile Include="Smoke.cpp" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\UtsushiCore\UtsushiCore.vcxproj" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <!-- 版数は Directory.Packages.props で集中管理する（§6.2）。
+         PdfRenderer だけが WinRT に触れるが、UtsushiApp と同じ C++/WinRT 版を使って
+         射影ヘッダのバージョン差を作らないため、全プロジェクトで同じ参照を持つ。 -->
+    <PackageReference Include="Microsoft.Windows.CppWinRT" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- DPI 非対応プロセスだと DestinationWidth が拡大率倍されるため必須。理由はマニフェスト内のコメント参照。 -->
+    <Manifest Include="$(UtsushiRoot)src\UtsushiCore\utsushi-dpi-aware.manifest" />
   </ItemGroup>
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

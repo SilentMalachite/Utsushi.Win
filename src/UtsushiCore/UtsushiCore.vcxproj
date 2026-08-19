@@ -46,6 +46,7 @@
     <ClInclude Include="include\utsushi\Expected.h" />
     <ClInclude Include="include\utsushi\Geometry.h" />
     <ClInclude Include="include\utsushi\Naming.h" />
+    <ClInclude Include="include\utsushi\PdfRenderer.h" />
     <ClInclude Include="include\utsushi\PageRange.h" />
     <ClInclude Include="include\utsushi\Types.h" />
     <ClInclude Include="include\utsushi\Version.h" />
@@ -56,7 +57,16 @@
     <ClCompile Include="src\Geometry.cpp" />
     <ClCompile Include="src\Naming.cpp" />
     <ClCompile Include="src\PageRange.cpp" />
+    <ClCompile Include="src\PdfRenderer.cpp" />
     <ClCompile Include="src\Version.cpp" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <!-- 版数は Directory.Packages.props で集中管理する（§6.2）。
+         PdfRenderer だけが WinRT に触れるが、UtsushiApp と同じ C++/WinRT 版を使って
+         射影ヘッダのバージョン差を作らないため、全プロジェクトで同じ参照を持つ。 -->
+    <PackageReference Include="Microsoft.Windows.CppWinRT" />
   </ItemGroup>
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
