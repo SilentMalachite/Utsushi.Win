@@ -86,7 +86,8 @@ OpenResult openPdf(const fs::path& pdfPath, const std::wstring& password) {
                             ? wpdf::PdfDocument::LoadFromFileAsync(file).get()
                             : wpdf::PdfDocument::LoadFromFileAsync(file, winrt::hstring{password}).get();
 
-        result.document = PdfDocument{std::make_unique<PdfDocument::Impl>(std::move(document))};
+        result.document = PdfDocument{
+            std::make_unique<PdfDocument::Impl>(std::move(document), pdfPath, password)};
         return result;
     } catch (const winrt::hresult_error& error) {
         result.hr    = error.code().value;

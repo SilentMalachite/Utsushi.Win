@@ -54,6 +54,7 @@ utsushi-cli <input.pdf> -o <outdir> [options]
 | `--password <text>` | Open a password-protected PDF |
 | `--transparent` | Render with a transparent background |
 | `--overwrite <mode>` | `skip` / `replace` / `rename` (default `skip`) |
+| `--workers <count>` | Pages rendered at the same time. `0` = auto (default), `1` = serial |
 | `--json` | Write the result to stdout as JSON |
 
 Exit codes: `0` everything succeeded, `1` some pages failed, `2` failed before starting,

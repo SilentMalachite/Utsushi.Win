@@ -42,6 +42,7 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
+    <ClInclude Include="include\utsushi\Concurrency.h" />
     <ClInclude Include="include\utsushi\Errors.h" />
     <ClInclude Include="include\utsushi\Expected.h" />
     <ClInclude Include="include\utsushi\Geometry.h" />
@@ -56,12 +57,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ClCompile Include="src\Concurrency.cpp" />
     <ClCompile Include="src\Errors.cpp" />
     <ClCompile Include="src\Geometry.cpp" />
     <ClCompile Include="src\Naming.cpp" />
     <ClCompile Include="src\PageRange.cpp" />
     <ClCompile Include="src\winrt\PdfDocument.cpp" />
     <ClCompile Include="src\winrt\PdfRenderer.cpp" />
+    <ClCompile Include="src\winrt\RenderWorkers.cpp" />
     <ClCompile Include="src\winrt\Support.cpp" />
     <ClCompile Include="src\Settings.cpp" />
     <ClCompile Include="src\ViewModel.cpp" />

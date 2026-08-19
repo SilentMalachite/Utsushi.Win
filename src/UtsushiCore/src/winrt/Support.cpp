@@ -6,6 +6,7 @@
 #include "utsushi/Errors.h"
 
 #include <fstream>
+#include <string>
 #include <string_view>
 #include <system_error>
 
@@ -64,8 +65,10 @@ std::vector<std::uint8_t> readAllBytes(const InMemoryRandomAccessStream& stream)
 }
 
 // StorageFolder を使わず Win32 で書く（§2.3-5）。一時ファイルへ書いてから rename で確定する。
-ErrorCode writeAtomically(const fs::path& target, const std::vector<std::uint8_t>& bytes) {
-    const fs::path temporary = target.wstring() + L".tmp";
+ErrorCode writeAtomically(const fs::path& target, const std::vector<std::uint8_t>& bytes,
+                          std::uint32_t nonce) {
+    // 並列描画では同じ target を狙うワーカがいてもよい。一時ファイルだけは必ず分ける。
+    const fs::path temporary = target.wstring() + L"." + std::to_wstring(nonce) + L".tmp";
 
     {
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);

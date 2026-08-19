@@ -11,11 +11,18 @@
 
 namespace utsushi::cli {
 
+// CLI の既定はワーカ数「自動」（ADR 007）。コア API の既定（直列）とはここで分かれる。
+inline RenderOptions defaultRenderOptions() {
+    RenderOptions options{};
+    options.workers = 0u;   // 0 = 自動
+    return options;
+}
+
 struct CliOptions {
     std::filesystem::path input;
     std::filesystem::path outputDir;
 
-    RenderOptions   render{};
+    RenderOptions   render = defaultRenderOptions();
     NamingOptions   naming{};
     OverwritePolicy overwrite = OverwritePolicy::Skip;
 

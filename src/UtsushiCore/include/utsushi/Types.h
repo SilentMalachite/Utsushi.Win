@@ -21,6 +21,10 @@ struct RenderOptions {
     std::uint32_t maxEdgePx      = 20000;   // 安全上限（§4.5）
     std::uint64_t maxPixelBytes  = 512ull * 1024 * 1024;
     bool          transparentBackground = false;
+
+    // 並列描画のワーカ数（ADR 007）。0 = 自動（min(4, ハードウェア並列数)）。
+    // コア API の既定は 1（直列）。自動を既定にするのは CLI と GUI の側。
+    std::uint32_t workers = 1;
 };
 
 struct NamingOptions {

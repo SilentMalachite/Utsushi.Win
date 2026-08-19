@@ -504,9 +504,12 @@ namespace winrt::Utsushi::implementation
 
         const auto dispatcher = DispatcherQueue();
         const auto pages      = model_.resolvedPages();
-        const auto options    = model_.render;
+        auto       options    = model_.render;
         const auto overwrite  = model_.overwrite;
         const auto outputDir  = model_.outputDirectory;
+
+        // ワーカ数は自動にする（ADR 007）。画面には出さない設定なので、ここで決める。
+        options.workers = 0u;
 
         utsushi::NamingOptions naming = model_.naming;
         naming.stem = model_.effectiveStem();

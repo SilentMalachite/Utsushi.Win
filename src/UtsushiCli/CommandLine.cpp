@@ -83,6 +83,7 @@ std::wstring usageText() {
         L"  --password <文字列>   パスワード付き PDF を開く\n"
         L"  --transparent         背景を透過にする\n"
         L"  --overwrite <方法>    skip | replace | rename（既定 skip）\n"
+        L"  --workers <本数>      同時に描画する本数。0 = 自動（既定）、1 = 直列\n"
         L"  --json                結果を JSON で標準出力に出す\n"
         L"  -h, --help            この使い方を表示する\n"
         L"  --version             バージョンを表示する\n"
@@ -176,6 +177,19 @@ CliParseResult parseCommandLine(const std::vector<std::wstring>& args) {
             if (arg == L"--pages")    { result.options.pageSpec = value; }
             if (arg == L"--stem")     { result.options.naming.stem = value; }
             if (arg == L"--password") { result.options.password = value; }
+            continue;
+        }
+
+        if (arg == L"--workers") {
+            std::wstring value;
+            if (const auto error = takeValue(i, arg, value); !error.empty()) {
+                return failure(error);
+            }
+            const auto number = toUint32(value);
+            if (!number) {
+                return failure(L"--workers には 0 以上の整数を指定してください: " + value);
+            }
+            result.options.render.workers = *number;   // 0 = 自動
             continue;
         }
 

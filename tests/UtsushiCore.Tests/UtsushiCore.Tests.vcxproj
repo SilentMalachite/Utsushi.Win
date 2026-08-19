@@ -74,6 +74,7 @@
     <ClCompile Include="$(UtsushiRoot)src\UtsushiCli\CommandLine.cpp" />
     <ClCompile Include="$(UtsushiRoot)src\UtsushiCli\Report.cpp" />
     <ClCompile Include="CommandLineTests.cpp" />
+    <ClCompile Include="ConcurrencyTests.cpp" />
     <ClCompile Include="ReportTests.cpp" />
     <ClCompile Include="ErrorsTests.cpp" />
     <ClCompile Include="ExpectedTests.cpp" />
@@ -81,6 +82,7 @@
     <ClCompile Include="NamingTests.cpp" />
     <ClCompile Include="PdfOpenTests.cpp" />
     <ClCompile Include="PdfRenderTests.cpp" />
+    <ClCompile Include="ParallelRenderTests.cpp" />
     <ClCompile Include="RobustnessTests.cpp" />
     <ClCompile Include="SettingsTests.cpp" />
     <ClCompile Include="TestSupport.cpp" />

@@ -112,6 +112,34 @@ TEST_CASE("CLI: --digits と --start", "[cli]") {
     REQUIRE(result.options.naming.startIndex == 0u);
 }
 
+TEST_CASE("CLI: --workers の既定は自動（0）", "[cli]") {
+    // コア API の既定は直列だが、CLI から見える既定は自動（ADR 007）。
+    const auto result = parseCommandLine(minimal);
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.render.workers == 0u);
+}
+
+TEST_CASE("CLI: --workers", "[cli]") {
+    const auto result = parseCommandLine(with({L"--workers", L"4"}));
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.render.workers == 4u);
+}
+
+TEST_CASE("CLI: --workers 1 で直列に戻せる", "[cli]") {
+    const auto result = parseCommandLine(with({L"--workers", L"1"}));
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.render.workers == 1u);
+}
+
+TEST_CASE("CLI: --workers の不正値はエラー", "[cli][error]") {
+    REQUIRE_FALSE(parseCommandLine(with({L"--workers", L"auto"})).ok);
+    REQUIRE_FALSE(parseCommandLine(with({L"--workers", L"-1"})).ok);
+    REQUIRE_FALSE(parseCommandLine(with({L"--workers"})).ok);
+}
+
 TEST_CASE("CLI: --password", "[cli]") {
     const auto result = parseCommandLine(with({L"--password", L"test1234"}));
 

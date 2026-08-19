@@ -51,6 +51,7 @@ utsushi-cli <input.pdf> -o <outdir> [オプション]
 | `--password <文字列>` | パスワード付き PDF を開く |
 | `--transparent` | 背景を透過にする |
 | `--overwrite <方法>` | `skip` / `replace` / `rename`（既定 `skip`） |
+| `--workers <本数>` | 同時に描画する本数。`0` = 自動（既定）、`1` = 直列 |
 | `--json` | 結果を JSON で標準出力に出す |
 
 終了コード: `0` 全成功 / `1` 一部失敗 / `2` 開始前エラー / `130` キャンセル（Ctrl+C）。
