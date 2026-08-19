@@ -1,0 +1,257 @@
+//
+// 画面ロジックのテスト（CLAUDE.md §4.7 / §5.2）。
+// XAML には触れない。ここが green なら UI 側はコントロールとの受け渡しだけになる。
+//
+#include <catch2/catch_test_macros.hpp>
+
+#include "utsushi/ViewModel.h"
+
+#include <string>
+
+using utsushi::ErrorCode;
+using utsushi::formatFailureList;
+using utsushi::formatProgressText;
+using utsushi::formatResultHeadline;
+using utsushi::MainViewModel;
+using utsushi::OverwritePolicy;
+using utsushi::PageResult;
+using utsushi::PixelSize;
+using utsushi::progressPercent;
+using utsushi::RenderProgress;
+using utsushi::RenderReport;
+using utsushi::ScaleMode;
+
+namespace {
+
+// p12.pdf を読み込んだ直後の状態。
+MainViewModel loadedModel() {
+    MainViewModel model{};
+    model.inputPath      = LR"(C:\docs\p12.pdf)";
+    model.pageCount      = 12;
+    model.firstPageSize  = {793.333374023438, 1122.66674804688};
+    model.documentLoaded = true;
+    model.outputDirectory = LR"(C:\out)";
+    model.render.mode    = ScaleMode::Dpi;
+    model.render.dpi     = 150.0;
+    return model;
+}
+
+bool contains(const std::wstring& haystack, const std::wstring& needle) {
+    return haystack.find(needle) != std::wstring::npos;
+}
+
+} // namespace
+
+// --- 読み込み前 ---------------------------------------------------------------
+
+TEST_CASE("ViewModel: 未読み込みなら変換できない", "[viewmodel]") {
+    const MainViewModel model{};
+
+    REQUIRE_FALSE(model.canConvert());
+    REQUIRE(contains(model.documentSummary(), L"選択されていません"));
+    REQUIRE(model.outputSizePreview().empty());
+    REQUIRE(model.resolvedPages().empty());
+}
+
+TEST_CASE("ViewModel: 未読み込みならページ範囲の検証もしない", "[viewmodel]") {
+    MainViewModel model{};
+    model.pageSpec = L"めちゃくちゃな指定";
+
+    REQUIRE(model.pageRangeError().empty());
+}
+
+// --- 文書の概要 ---------------------------------------------------------------
+
+TEST_CASE("ViewModel: 全ページ数と 1 ページ目の寸法を表示する", "[viewmodel]") {
+    const auto summary = loadedModel().documentSummary();
+
+    REQUIRE(contains(summary, L"全 12 ページ"));
+    REQUIRE(contains(summary, L"793 × 1123 px"));
+}
+
+// --- 出力サイズのプレビュー ---------------------------------------------------
+
+TEST_CASE("ViewModel: 150dpi の出力サイズを表示する", "[viewmodel]") {
+    const auto preview = loadedModel().outputSizePreview();
+
+    // CLAUDE.md §4.7 の表示例と同じ値になる。
+    REQUIRE(contains(preview, L"1240 × 1754 px"));
+    REQUIRE(contains(preview, L"MB"));
+}
+
+TEST_CASE("ViewModel: 長辺指定でもプレビューが変わる", "[viewmodel]") {
+    auto model = loadedModel();
+    model.render.mode          = ScaleMode::LongestEdge;
+    model.render.longestEdgePx = 2000;
+
+    REQUIRE(contains(model.outputSizePreview(), L"1413 × 2000 px"));
+}
+
+TEST_CASE("ViewModel: 倍率指定でもプレビューが変わる", "[viewmodel]") {
+    auto model = loadedModel();
+    model.render.mode  = ScaleMode::Scale;
+    model.render.scale = 1.0;
+
+    REQUIRE(contains(model.outputSizePreview(), L"793 × 1123 px"));
+}
+
+TEST_CASE("ViewModel: 上限を超えるとプレビューに理由が出る", "[viewmodel]") {
+    auto model = loadedModel();
+    model.render.dpi = 20000.0;
+
+    const auto preview = model.outputSizePreview();
+    REQUIRE(contains(preview, L"大きすぎます"));
+    REQUIRE_FALSE(contains(preview, L"約"));
+}
+
+TEST_CASE("ViewModel: 小さい出力は KB で表示する", "[viewmodel]") {
+    auto model = loadedModel();
+    model.render.mode  = ScaleMode::Scale;
+    model.render.scale = 0.02;   // 16 × 22 px
+
+    REQUIRE(contains(model.outputSizePreview(), L"KB"));
+}
+
+// --- ファイル名の例 -----------------------------------------------------------
+
+TEST_CASE("ViewModel: stem が空なら入力ファイル名を使う", "[viewmodel]") {
+    const auto model = loadedModel();
+
+    REQUIRE(model.effectiveStem() == L"p12");
+    REQUIRE(model.fileNameExample() == L"例: p12_01.png 〜 p12_12.png");
+}
+
+TEST_CASE("ViewModel: stem を指定すると例に反映される", "[viewmodel]") {
+    auto model = loadedModel();
+    model.naming.stem = L"doc";
+
+    REQUIRE(model.effectiveStem() == L"doc");
+    REQUIRE(model.fileNameExample() == L"例: doc_01.png 〜 doc_12.png");
+}
+
+TEST_CASE("ViewModel: 桁数と開始番号が例に反映される", "[viewmodel]") {
+    auto model = loadedModel();
+    model.naming.stem       = L"doc";
+    model.naming.minDigits  = 3;
+    model.naming.startIndex = 100;
+
+    REQUIRE(model.fileNameExample() == L"例: doc_100.png 〜 doc_111.png");
+}
+
+TEST_CASE("ViewModel: ページを 1 つに絞ると例も 1 つになる", "[viewmodel]") {
+    auto model = loadedModel();
+    model.pageSpec = L"5";
+
+    REQUIRE(model.fileNameExample() == L"例: p12_05.png");
+}
+
+TEST_CASE("ViewModel: ページ範囲が不正なら例を出さない", "[viewmodel]") {
+    auto model = loadedModel();
+    model.pageSpec = L"99";
+
+    REQUIRE(model.fileNameExample().empty());
+}
+
+// --- ページ範囲の検証 ---------------------------------------------------------
+
+TEST_CASE("ViewModel: 空欄は全ページで妥当", "[viewmodel]") {
+    const auto model = loadedModel();
+
+    REQUIRE(model.pageRangeError().empty());
+    REQUIRE(model.resolvedPages().size() == 12u);
+}
+
+TEST_CASE("ViewModel: 妥当な指定はエラーにならない", "[viewmodel]") {
+    auto model = loadedModel();
+    model.pageSpec = L"1-3,7";
+
+    REQUIRE(model.pageRangeError().empty());
+    REQUIRE(model.resolvedPages() == std::vector<std::uint32_t>{1, 2, 3, 7});
+}
+
+TEST_CASE("ViewModel: 不正な指定は日本語の理由を返す", "[viewmodel]") {
+    auto model = loadedModel();
+    model.pageSpec = L"3-1";
+
+    const auto error = model.pageRangeError();
+    REQUIRE_FALSE(error.empty());
+    REQUIRE(contains(error, L"ページ範囲"));
+}
+
+// --- 変換可否 -----------------------------------------------------------------
+
+TEST_CASE("ViewModel: 読み込み済み + 出力先ありで変換できる", "[viewmodel]") {
+    REQUIRE(loadedModel().canConvert());
+}
+
+TEST_CASE("ViewModel: 出力先が空なら変換できない", "[viewmodel]") {
+    auto model = loadedModel();
+    model.outputDirectory.clear();
+
+    REQUIRE_FALSE(model.canConvert());
+}
+
+TEST_CASE("ViewModel: ページ範囲が不正なら変換できない", "[viewmodel]") {
+    auto model = loadedModel();
+    model.pageSpec = L"abc";
+
+    REQUIRE_FALSE(model.canConvert());
+}
+
+// --- 進捗と結果 ---------------------------------------------------------------
+
+TEST_CASE("ViewModel: 進捗テキストは 12 / 40 ページ の形", "[viewmodel]") {
+    REQUIRE(formatProgressText(RenderProgress{12u, 40u, 12u}) == L"12 / 40 ページ");
+}
+
+TEST_CASE("ViewModel: 進捗の百分率", "[viewmodel]") {
+    REQUIRE(progressPercent(RenderProgress{0u, 40u, 1u}) == 0.0);
+    REQUIRE(progressPercent(RenderProgress{10u, 40u, 10u}) == 25.0);
+    REQUIRE(progressPercent(RenderProgress{40u, 40u, 40u}) == 100.0);
+}
+
+TEST_CASE("ViewModel: total が 0 でも 0 除算しない", "[viewmodel]") {
+    REQUIRE(progressPercent(RenderProgress{0u, 0u, 0u}) == 0.0);
+}
+
+TEST_CASE("ViewModel: 結果の見出し", "[viewmodel]") {
+    RenderReport report{};
+    report.requested = 12;
+    report.succeeded = 11;
+    report.failed    = 1;
+
+    REQUIRE(formatResultHeadline(report) == L"成功 11 ページ / 失敗 1 ページ");
+}
+
+TEST_CASE("ViewModel: 中止したことが見出しに出る", "[viewmodel]") {
+    RenderReport report{};
+    report.canceled = true;
+
+    REQUIRE(contains(formatResultHeadline(report), L"中止"));
+}
+
+TEST_CASE("ViewModel: 失敗ページの一覧に成功ページは入らない", "[viewmodel]") {
+    RenderReport report{};
+    PageResult ok{};
+    ok.pageNumber = 1;
+    PageResult ng{};
+    ng.pageNumber = 3;
+    ng.error      = ErrorCode::DimensionTooLarge;
+    report.pages.push_back(ok);
+    report.pages.push_back(ng);
+
+    const auto lines = formatFailureList(report);
+
+    REQUIRE(lines.size() == 1u);
+    REQUIRE(contains(lines.front(), L"3 ページ目"));
+    REQUIRE(contains(lines.front(), L"大きすぎます"));
+}
+
+TEST_CASE("ViewModel: 失敗が無ければ一覧は空", "[viewmodel]") {
+    RenderReport report{};
+    PageResult ok{};
+    ok.pageNumber = 1;
+    report.pages.push_back(ok);
+
+    REQUIRE(formatFailureList(report).empty());
+}

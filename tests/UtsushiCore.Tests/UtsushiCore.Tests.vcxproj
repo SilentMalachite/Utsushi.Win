@@ -82,6 +82,7 @@
     <ClCompile Include="PdfOpenTests.cpp" />
     <ClCompile Include="PdfRenderTests.cpp" />
     <ClCompile Include="TestSupport.cpp" />
+    <ClCompile Include="ViewModelTests.cpp" />
     <ClCompile Include="PageRangeTests.cpp" />
     <ClCompile Include="Smoke.cpp" />
   </ItemGroup>
