@@ -5,6 +5,8 @@
 
 ## [未リリース]
 
+まだありません。
+
 ## [0.2.0] - 2026-08-19
 
 まとめて変換できるようになりました。出力形式に JPEG が増え、変換そのものも速くなっています。
@@ -34,15 +36,26 @@
 - 出力ファイルの拡張子は出力形式で決まるようになった（PNG は `.png`、JPEG は `.jpg`）。
 - CLI は入力を 1 つに限らなくなった。`--stem` は入力が 1 つのときだけ使える。
 
+### 制限
+
+- GUI ではパスワード付き PDF を変換できない（保護されている旨を表示する）。CLI の `--password` は使える。
+- 出力形式は PNG と JPEG。WebP は Windows 標準にエンコーダが無いため対応しない。
+- 一度に扱える PDF は 1000 件まで。
+- 並列描画で速くなる量は環境による。ディスプレイの拡大率が 100% の環境ではほとんど変わらない。
+- 出力の寸法はどの環境でも同じだが、画素値は表示スケールや同時描画の本数でわずかに変わる。
+
 ### 開発
 
 - テスト 307 件（0.1.0 時点は 217 件）。並列描画・JPEG 出力・一括処理を追加。
+  うち 1 件（速さの計測）は環境に依存するため既定の実行から外してある
+  （`UtsushiCore.Tests.exe "[.benchmark]"` で実行する）。
 - 設計判断を ADR 007〜009 として記録。
 - GitHub 向けの文書（CONTRIBUTING / SECURITY / 行動規範 / Issue・PR テンプレート / ADR 索引）を追加。
+- タグを押すと Release を作るジョブを CI に追加。
 
-## [0.1.0]
+## [0.1.0] - 2026-08-19
 
-最初のリリース。
+最初のリリース。GitHub では公開していない（タグを打たずに 0.2.0 へ進んだ）。
 
 ### 追加
 
@@ -79,5 +92,5 @@
 - GitHub Actions によるビルド・単体テスト・CLI の E2E 検証・成果物の ZIP 化。
 
 [未リリース]: https://github.com/SilentMalachite/Utsushi.Win/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/SilentMalachite/Utsushi.Win/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/SilentMalachite/Utsushi.Win/releases/tag/v0.1.0
+[0.2.0]: https://github.com/SilentMalachite/Utsushi.Win/compare/2cd22ea...v0.2.0
+[0.1.0]: https://github.com/SilentMalachite/Utsushi.Win/tree/2cd22ea
