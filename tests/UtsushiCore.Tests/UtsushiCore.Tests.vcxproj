@@ -81,6 +81,7 @@
     <ClCompile Include="NamingTests.cpp" />
     <ClCompile Include="PdfOpenTests.cpp" />
     <ClCompile Include="PdfRenderTests.cpp" />
+    <ClCompile Include="SettingsTests.cpp" />
     <ClCompile Include="TestSupport.cpp" />
     <ClCompile Include="ViewModelTests.cpp" />
     <ClCompile Include="PageRangeTests.cpp" />

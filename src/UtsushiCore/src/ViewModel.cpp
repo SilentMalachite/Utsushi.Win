@@ -111,6 +111,29 @@ bool MainViewModel::canConvert() const {
            !resolvedPages().empty();
 }
 
+bool ProgressAnnouncer::shouldAnnounce(const RenderProgress& progress, std::uint64_t nowMs) {
+    constexpr double        percentStep = 10.0;
+    constexpr std::uint64_t intervalMs  = 2000;
+
+    const double percent = progressPercent(progress);
+    const bool   finished = progress.total > 0u && progress.completed >= progress.total;
+
+    if (!announced_ || finished || percent - lastPercent_ >= percentStep ||
+        nowMs - lastMs_ >= intervalMs) {
+        announced_   = true;
+        lastPercent_ = percent;
+        lastMs_      = nowMs;
+        return true;
+    }
+    return false;
+}
+
+void ProgressAnnouncer::reset() {
+    announced_   = false;
+    lastPercent_ = 0.0;
+    lastMs_      = 0;
+}
+
 std::wstring formatProgressText(const RenderProgress& progress) {
     return std::to_wstring(progress.completed) + L" / " + std::to_wstring(progress.total) +
            L" ページ";

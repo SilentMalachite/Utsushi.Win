@@ -6,6 +6,7 @@
 
 #include "utsushi/ViewModel.h"
 
+#include <cstdint>
 #include <string>
 
 using utsushi::ErrorCode;
@@ -254,4 +255,68 @@ TEST_CASE("ViewModel: 失敗が無ければ一覧は空", "[viewmodel]") {
     report.pages.push_back(ok);
 
     REQUIRE(formatFailureList(report).empty());
+}
+
+// --- 進捗読み上げの間引き（§4.7）---------------------------------------------
+
+TEST_CASE("ProgressAnnouncer: 最初の 1 回は必ず読み上げる", "[viewmodel][a11y]") {
+    utsushi::ProgressAnnouncer announcer;
+
+    REQUIRE(announcer.shouldAnnounce(RenderProgress{1u, 40u, 1u}, 0u));
+}
+
+TEST_CASE("ProgressAnnouncer: 10% 未満かつ 2 秒未満なら黙る", "[viewmodel][a11y]") {
+    utsushi::ProgressAnnouncer announcer;
+    announcer.shouldAnnounce(RenderProgress{1u, 40u, 1u}, 0u);
+
+    REQUIRE_FALSE(announcer.shouldAnnounce(RenderProgress{2u, 40u, 2u}, 100u));
+    REQUIRE_FALSE(announcer.shouldAnnounce(RenderProgress{3u, 40u, 3u}, 200u));
+    REQUIRE_FALSE(announcer.shouldAnnounce(RenderProgress{4u, 40u, 4u}, 300u));
+}
+
+TEST_CASE("ProgressAnnouncer: 10% 進んだら読み上げる", "[viewmodel][a11y]") {
+    utsushi::ProgressAnnouncer announcer;
+    announcer.shouldAnnounce(RenderProgress{1u, 40u, 1u}, 0u);   // 2.5%
+
+    // 5 / 40 = 12.5% なので 10 ポイント以上進んでいる。
+    REQUIRE(announcer.shouldAnnounce(RenderProgress{5u, 40u, 5u}, 100u));
+}
+
+TEST_CASE("ProgressAnnouncer: 2 秒経ったら読み上げる", "[viewmodel][a11y]") {
+    utsushi::ProgressAnnouncer announcer;
+    announcer.shouldAnnounce(RenderProgress{1u, 40u, 1u}, 0u);
+
+    REQUIRE_FALSE(announcer.shouldAnnounce(RenderProgress{2u, 40u, 2u}, 1999u));
+    REQUIRE(announcer.shouldAnnounce(RenderProgress{3u, 40u, 3u}, 2000u));
+}
+
+TEST_CASE("ProgressAnnouncer: 完了時は必ず読み上げる", "[viewmodel][a11y]") {
+    utsushi::ProgressAnnouncer announcer;
+    announcer.shouldAnnounce(RenderProgress{39u, 40u, 39u}, 0u);
+
+    REQUIRE(announcer.shouldAnnounce(RenderProgress{40u, 40u, 40u}, 1u));
+}
+
+TEST_CASE("ProgressAnnouncer: 40 ページで読み上げ回数が十分に減る", "[viewmodel][a11y]") {
+    utsushi::ProgressAnnouncer announcer;
+    int announced = 0;
+
+    // 1 ページ 100ms で 40 ページ処理した場合。
+    for (std::uint32_t page = 1; page <= 40u; ++page) {
+        if (announcer.shouldAnnounce(RenderProgress{page, 40u, page}, page * 100ull)) {
+            ++announced;
+        }
+    }
+
+    REQUIRE(announced <= 12);   // 1 ページごと（40 回）にはならない
+    REQUIRE(announced >= 2);    // 最初と最後は必ず読み上げる
+}
+
+TEST_CASE("ProgressAnnouncer: reset すると最初からやり直せる", "[viewmodel][a11y]") {
+    utsushi::ProgressAnnouncer announcer;
+    announcer.shouldAnnounce(RenderProgress{1u, 40u, 1u}, 0u);
+    REQUIRE_FALSE(announcer.shouldAnnounce(RenderProgress{2u, 40u, 2u}, 100u));
+
+    announcer.reset();
+    REQUIRE(announcer.shouldAnnounce(RenderProgress{2u, 40u, 2u}, 100u));
 }

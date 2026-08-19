@@ -52,6 +52,25 @@ struct MainViewModel {
     std::vector<std::uint32_t> resolvedPages() const;
 };
 
+// 進捗の読み上げを間引く（CLAUDE.md §4.7）。
+//
+// 1 ページごとに読み上げさせると、40 ページの変換で 40 回しゃべってしまい操作の邪魔になる。
+// 「10% 刻み」または「2 秒に 1 回」のどちらかを満たしたときだけ読み上げる。
+// 時刻は引数で受け取るので、この型は純粋に判定だけを行う。
+class ProgressAnnouncer {
+public:
+    // 読み上げるべきなら true。最初の 1 回と最後の 1 回は必ず true になる。
+    bool shouldAnnounce(const RenderProgress& progress, std::uint64_t nowMs);
+
+    // 次の変換のために状態を戻す。
+    void reset();
+
+private:
+    bool          announced_   = false;
+    double        lastPercent_ = 0.0;
+    std::uint64_t lastMs_      = 0;
+};
+
 // 「12 / 40 ページ」
 std::wstring formatProgressText(const RenderProgress& progress);
 
