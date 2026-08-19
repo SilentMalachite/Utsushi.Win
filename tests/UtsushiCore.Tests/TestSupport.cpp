@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <fstream>
+#include <iostream>
 #include <stdexcept>
 #include <vector>
 
@@ -62,6 +63,44 @@ public:
 
     void testRunStarting(const Catch::TestRunInfo&) override {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        warnIfFixturesMissing();
+    }
+
+private:
+    // fixture が無いとレンダラと異常系のテストがまとめて落ちる。
+    // 28 件の意味不明な失敗ではなく、何をすればよいかを 1 行で伝える。
+    static void warnIfFixturesMissing() {
+        static const wchar_t* const required[] = {
+            L"p1.pdf", L"p9.pdf", L"p12.pdf", L"mixed.pdf",
+            L"tiny.pdf", L"huge.pdf", L"locked.pdf",
+        };
+
+        std::vector<std::wstring> missing;
+        for (const wchar_t* const name : required) {
+            if (!fs::exists(fixture(name))) {
+                missing.emplace_back(name);
+            }
+        }
+        if (missing.empty()) {
+            return;
+        }
+
+        // std::wcerr は既定ロケールだと非 ASCII を落とすので、CLI と同じく UTF-8 で書く。
+        ::SetConsoleOutputCP(CP_UTF8);
+
+        const std::wstring message =
+            L"\n[!] テスト用 PDF が " + std::to_wstring(missing.size()) +
+            L" 個ありません。\n"
+            L"    先に次を実行してください: "
+            L"powershell -File tools\\New-FixturePdf.ps1\n\n";
+
+        const int bytes = ::WideCharToMultiByte(CP_UTF8, 0, message.data(),
+                                                static_cast<int>(message.size()),
+                                                nullptr, 0, nullptr, nullptr);
+        std::string utf8(static_cast<std::size_t>(bytes), '\0');
+        ::WideCharToMultiByte(CP_UTF8, 0, message.data(), static_cast<int>(message.size()),
+                              utf8.data(), bytes, nullptr, nullptr);
+        std::fputs(utf8.c_str(), stderr);
     }
 };
 

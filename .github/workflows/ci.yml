@@ -37,14 +37,15 @@ jobs:
       - name: ビルド
         run: msbuild Utsushi.sln /p:Configuration=Release /p:Platform=x64 /v:minimal
 
+      # レンダラと異常系のテストは fixture PDF を使うので、テストより先に作る。
+      - name: テスト用 PDF を生成する
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\New-FixturePdf.ps1
+
       - name: 単体テスト
         run: .\build\bin\x64\Release\UtsushiCore.Tests.exe
 
       - name: UtsushiCore が WinRT に依存していないことを確かめる
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-CoreIsWinRTFree.ps1
-
-      - name: テスト用 PDF を生成する
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\New-FixturePdf.ps1
 
       - name: CLI の E2E 検証
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\Invoke-E2ETest.ps1

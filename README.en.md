@@ -97,11 +97,13 @@ powershell -File tools\Restore-Vcpkg.ps1
 msbuild Utsushi.sln /t:Restore /p:Configuration=Release /p:Platform=x64
 msbuild Utsushi.sln /p:Configuration=Release /p:Platform=x64
 
+# Generate the test PDFs (some unit tests need them)
+powershell -File tools\New-FixturePdf.ps1
+
 # Unit tests
 .\build\bin\x64\Release\UtsushiCore.Tests.exe
 
-# Generate test PDFs and run the CLI end-to-end checks
-powershell -File tools\New-FixturePdf.ps1
+# CLI end-to-end checks
 powershell -File tools\Invoke-E2ETest.ps1
 
 # Produce the distributable ZIP

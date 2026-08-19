@@ -92,11 +92,13 @@ powershell -File tools\Restore-Vcpkg.ps1
 msbuild Utsushi.sln /t:Restore /p:Configuration=Release /p:Platform=x64
 msbuild Utsushi.sln /p:Configuration=Release /p:Platform=x64
 
+# テスト用 PDF を生成する（単体テストの一部が使う）
+powershell -File tools\New-FixturePdf.ps1
+
 # 単体テスト
 .\build\bin\x64\Release\UtsushiCore.Tests.exe
 
-# テスト用 PDF の生成と CLI の E2E 検証
-powershell -File tools\New-FixturePdf.ps1
+# CLI の E2E 検証
 powershell -File tools\Invoke-E2ETest.ps1
 
 # 配布用 ZIP
