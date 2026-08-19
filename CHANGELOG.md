@@ -5,6 +5,10 @@
 
 ## [未リリース]
 
+## [0.2.0] - 2026-08-19
+
+まとめて変換できるようになりました。出力形式に JPEG が増え、変換そのものも速くなっています。
+
 ### 追加
 
 - 複数 PDF の一括処理。GUI は「PDF を選択」で複数選べるようになり、「フォルダを選択」と
@@ -22,6 +26,17 @@
   5.7 秒から 3.8 秒になった。GUI は自動で使う。CLI は `--workers` で本数を指定でき、
   `--workers 1` で従来どおりの直列に戻せる。
   進捗と結果の並び順はワーカ数によらずページ番号の昇順のまま。
+
+### 変更
+
+- 出力ファイルの拡張子は出力形式で決まるようになった（PNG は `.png`、JPEG は `.jpg`）。
+- CLI は入力を 1 つに限らなくなった。`--stem` は入力が 1 つのときだけ使える。
+
+### 開発
+
+- テスト 307 件（0.1.0 時点は 217 件）。並列描画・JPEG 出力・一括処理を追加。
+- 設計判断を ADR 007〜009 として記録。
+- GitHub 向けの文書（CONTRIBUTING / SECURITY / 行動規範 / Issue・PR テンプレート / ADR 索引）を追加。
 
 ## [0.1.0]
 
@@ -61,5 +76,6 @@
 - テスト用 PDF は外部ツールに依存せず生成する（暗号化 PDF を含む）。
 - GitHub Actions によるビルド・単体テスト・CLI の E2E 検証・成果物の ZIP 化。
 
-[未リリース]: https://github.com/SilentMalachite/Utsushi.Win/compare/v0.1.0...HEAD
+[未リリース]: https://github.com/SilentMalachite/Utsushi.Win/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/SilentMalachite/Utsushi.Win/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SilentMalachite/Utsushi.Win/releases/tag/v0.1.0

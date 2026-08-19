@@ -4,7 +4,7 @@
 //
 namespace utsushi {
 
-// セマンティックバージョン文字列（例: L"0.1.0"）。
+// セマンティックバージョン文字列（例: L"0.2.0"）。実体は Version.cpp の 1 か所だけ。
 const wchar_t* versionString() noexcept;
 
 } // namespace utsushi

@@ -70,3 +70,47 @@ jobs:
             build/obj/**/*.log
             build/obj/**/*.tlog
           if-no-files-found: ignore
+
+  # v から始まるタグを押したときだけ、ビルド済みの ZIP を付けて Release を作る。
+  # gh はランナーに同梱されているので、追加の action には依存しない。
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: チェックアウト
+        uses: actions/checkout@v4
+
+      - name: ビルド済みの ZIP を取得する
+        uses: actions/download-artifact@v4
+        with:
+          name: Utsushi-win-x64
+          path: dist
+
+      # CHANGELOG のうち、このタグに対応する節だけを取り出してリリース本文にする。
+      - name: リリース本文を用意する
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^v', ''
+          $lines   = Get-Content CHANGELOG.md -Encoding utf8
+          $start   = ($lines | Select-String -Pattern ("^## \[" + [regex]::Escape($version) + "\]") | Select-Object -First 1).LineNumber
+          if (-not $start) { throw "CHANGELOG.md に $version の節がありません。" }
+          $rest    = $lines[$start..($lines.Count - 1)]
+          $end     = ($rest | Select-String -Pattern '^## \[' | Select-Object -First 1).LineNumber
+          $body    = if ($end -gt 1) { $rest[0..($end - 2)] } else { $rest }
+          $body | Set-Content release-notes.md -Encoding utf8
+          Get-Content release-notes.md
+
+      - name: リリースを作る
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Get-ChildItem dist\*.zip | Select-Object -First 1
+          if (-not $zip) { throw "配布用 ZIP が見つかりません。" }
+          gh release create "${{ github.ref_name }}" $zip.FullName `
+             --title "Utsushi ${{ github.ref_name }}" `
+             --notes-file release-notes.md

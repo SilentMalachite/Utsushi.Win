@@ -9,10 +9,18 @@
 #include "utsushi/Types.h"
 #include "utsushi/Version.h"
 
+#include <algorithm>
 #include <string>
 
 TEST_CASE("UtsushiCore にリンクできる", "[smoke]") {
-    REQUIRE(std::wstring(utsushi::versionString()) == L"0.1.0");
+    const std::wstring version = utsushi::versionString();
+
+    // 版数そのものは固定しない（上げるたびにテストが落ちるため）。
+    // 見るのは「リンクできて、セマンティックバージョンの形をしている」ことだけ。
+    REQUIRE_FALSE(version.empty());
+    REQUIRE(std::count(version.begin(), version.end(), L'.') == 2);
+    REQUIRE(std::all_of(version.begin(), version.end(),
+                        [](wchar_t c) { return (c >= L'0' && c <= L'9') || c == L'.'; }));
 }
 
 TEST_CASE("RenderOptions の既定値が CLAUDE.md §4.2 と一致する", "[smoke]") {
