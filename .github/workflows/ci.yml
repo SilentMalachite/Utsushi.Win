@@ -96,7 +96,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: ビルド済みの ZIP を取得する
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: Utsushi-win-x64
           path: dist
