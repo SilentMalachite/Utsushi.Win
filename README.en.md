@@ -113,6 +113,9 @@ such as `CON` or `LPT1` get a trailing `_`.
   dimensions.
 - PNG and JPEG are the supported output formats. WebP has no encoder on Windows, so it is not offered.
 - Up to 1000 PDFs in one run.
+- How much faster a run gets depends on the machine. Pages are rendered concurrently, but the
+  Windows PDF rasteriser itself is serialised within a process, so on a machine at 100% display
+  scale a parallel run takes about as long as a serial one.
 
 ## Building
 
