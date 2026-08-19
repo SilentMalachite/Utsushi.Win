@@ -1,0 +1,37 @@
+#
+# 依存の更新監視（Dependabot）。
+#
+# 監視するのは GitHub Actions と NuGet の 2 つ。
+# vcpkg（Catch2）は Dependabot が対応していないので、手で見る必要がある。
+#
+# 上がってきた PR も CLAUDE.md §6.2 の扱いに従う。**依存を増やす変更は事前承認制**で、
+# ここで自動化しているのは「既にある依存の版を上げる提案」だけ。
+#
+version: 2
+updates:
+  # --- GitHub Actions（.github/workflows 配下で使っている action）---
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: ci
+
+  # --- NuGet（版数は Directory.Packages.props に集中管理してある）---
+  - package-ecosystem: nuget
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+    ignore:
+      # Windows App SDK は ADR 001 で 2.3.x 系に固定した。2.4.0 へ上げるには新しい ADR が要る。
+      # 2.3.x 内の修正版（patch）だけ提案させ、major / minor は黙らせる。
+      - dependency-name: Microsoft.WindowsAppSDK
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor

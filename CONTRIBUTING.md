@@ -79,6 +79,10 @@ NuGet と vcpkg への依存追加は事前承認制です。現在許可され�
 
 「外部 PDF ライブラリ 0 個・MIT で完結」がこのプロジェクトの前提です。
 
+既にある依存の**版を上げる**提案は Dependabot が毎週出します（[.github/dependabot.yml](.github/dependabot.yml)）。
+Windows App SDK は ADR 001 で 2.3.x 系に固定しているので、2.4.0 以降への更新は提案されません。
+上げる場合は先に新しい ADR を書いてください。vcpkg（Catch2）は Dependabot の対象外なので手で見ます。
+
 ## コードの書き方
 
 `CLAUDE.md` §6.1 が正ですが、よく使うところだけ抜き出すと次のとおりです。
