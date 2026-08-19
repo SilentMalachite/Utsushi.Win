@@ -1,0 +1,82 @@
+name: 不具合の報告
+description: 変換がうまくいかない、落ちる、表示がおかしい
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        報告ありがとうございます。
+        **PDF そのものは添付しないでください。** 中身が分からなくても、ページ数・寸法・
+        エラーメッセージがあれば大抵は追えます。再現に必要なときはこちらから相談します。
+
+        脆弱性の報告は Issue ではなく [SECURITY.md](https://github.com/SilentMalachite/Utsushi.Win/blob/main/SECURITY.md) の手順でお願いします。
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 何が起きましたか
+      description: 期待した動作と、実際の動作を書いてください。
+      placeholder: |
+        期待: 12 ページの PDF から PNG が 12 個できる
+        実際: 3 ページ目だけ生成されず「出力サイズが大きすぎます」と出る
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現の手順
+      description: GUI なら操作の順番、CLI ならコマンドをそのまま貼ってください。
+      placeholder: |
+        1. Utsushi.exe を起動する
+        2. scan.pdf を開く
+        3. DPI を 600 にして「変換」を押す
+
+        あるいは: utsushi-cli scan.pdf -o out --dpi 600
+    validations:
+      required: true
+
+  - type: textarea
+    id: json
+    attributes:
+      label: CLI の --json 出力
+      description: |
+        あると原因が絞りやすくなります。`utsushi-cli <入力> -o out --json` の出力を貼ってください。
+        パスに個人情報が含まれる場合は伏せて構いません。
+      render: json
+
+  - type: input
+    id: version
+    attributes:
+      label: Utsushi の版数
+      description: "`utsushi-cli --version` の出力。ZIP のファイル名でも構いません。"
+      placeholder: utsushi-cli 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows の版数
+      description: "設定 → システム → バージョン情報、または `winver` の表示。"
+      placeholder: Windows 11 24H2 (26100.1234)
+    validations:
+      required: true
+
+  - type: textarea
+    id: pdf
+    attributes:
+      label: 対象の PDF について分かること
+      description: ページ数、ページの寸法、パスワードの有無、作成したソフトなど。
+      placeholder: |
+        120 ページ、A4 縦と A3 横が混在、スキャナ（ScanSnap）で作成、パスワードなし
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 確認
+      options:
+        - label: 同じ内容の Issue が既に無いことを確認しました
+          required: true
+        - label: PDF ファイルそのものは添付していません
+          required: true

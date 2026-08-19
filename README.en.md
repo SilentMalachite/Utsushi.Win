@@ -2,7 +2,11 @@
 
 A Windows desktop app that converts a multi-page PDF into one PNG (or JPEG) per page.
 
-[日本語](README.md)
+[![CI](https://github.com/SilentMalachite/Utsushi.Win/actions/workflows/ci.yml/badge.svg)](https://github.com/SilentMalachite/Utsushi.Win/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-lightgrey)
+
+[日本語](README.md) | [Changelog](CHANGELOG.md) | [Design decisions](docs/decisions/README.md) | [Contributing](CONTRIBUTING.md)
 
 ## Why
 
@@ -12,8 +16,16 @@ A Windows desktop app that converts a multi-page PDF into one PNG (or JPEG) per 
 - **Both a GUI and a CLI.** `Utsushi.exe` for interactive use, `utsushi-cli.exe` for automation.
 - **Per-page failures are reported, not swallowed.** You get a list of which pages failed and why.
 - **Keyboard and screen-reader friendly.** Every feature is reachable with the keyboard alone.
+- **Batch conversion.** Select several PDFs, or point it at a folder and it walks the folder tree.
+- **PNG and JPEG.** Resolution is set by DPI, longest edge in pixels, or a scale factor.
 
 Messages in the app are Japanese.
+
+## Download
+
+Grab `Utsushi-<version>-win-x64.zip` from the
+[Releases page](https://github.com/SilentMalachite/Utsushi.Win/releases), unzip it and run
+`Utsushi.exe`. There is no installer. To build it yourself, see [Building](#building).
 
 ## Requirements
 
@@ -85,14 +97,20 @@ batch shape instead, with `files` and `results`.
 
 Files are named `<stem><separator><number>.png`. The number of digits is derived from the page
 count, so a 9-page document gives `doc_1.png` and a 10-page document gives `doc_01.png`.
+The extension follows the output format, so JPEG gives `.jpg`. In a batch run the stem is the
+source PDF's own name and the digit count is decided per file.
+
+Characters Windows forbids in file names (`\ / : * ? " < > |`) become `_`, and reserved names
+such as `CON` or `LPT1` get a trailing `_`.
 
 ## Known limitations
 
 - **The GUI cannot convert password-protected PDFs.** It tells you the file is protected instead.
   The CLI's `--password` still works.
-- Output PNG **dimensions** are identical on every machine, but the **pixel values** differ slightly
-  depending on the display scale factor. Windows renders PDF pages at a size derived from the display
-  scale, and the result is resampled to the requested dimensions.
+- Output **dimensions** are identical on every machine, but the **pixel values** differ slightly
+  depending on the display scale factor and on how many pages are rendered at once. Windows renders
+  PDF pages at a size derived from the display scale, and the result is resampled to the requested
+  dimensions.
 - PNG and JPEG are the supported output formats. WebP has no encoder on Windows, so it is not offered.
 - Up to 1000 PDFs in one run.
 
@@ -117,6 +135,9 @@ powershell -File tools\New-FixturePdf.ps1
 # Unit tests
 .\build\bin\x64\Release\UtsushiCore.Tests.exe
 
+# Check that UtsushiCore does not depend on WinRT
+powershell -File tools\Test-CoreIsWinRTFree.ps1
+
 # CLI end-to-end checks
 powershell -File tools\Invoke-E2ETest.ps1
 
@@ -133,8 +154,22 @@ powershell -File tools\New-ReleasePackage.ps1
 | `UtsushiApp` | The WinUI 3 GUI, `Utsushi.exe` |
 | `UtsushiCore.Tests` | Catch2 v3 unit tests |
 
-Design decisions are recorded as ADRs under `docs/decisions/` (in Japanese).
+The specification and development rules live in [`CLAUDE.md`](CLAUDE.md); individual design
+decisions are recorded as ADRs under [`docs/decisions/`](docs/decisions/README.md).
+Both are written in Japanese.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the build, test and review workflow.
+File bugs and ideas as [Issues](https://github.com/SilentMalachite/Utsushi.Win/issues);
+report vulnerabilities through [SECURITY.md](SECURITY.md) instead.
+Participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+Issue templates and the day-to-day discussion are in Japanese, but English is welcome too.
 
 ## Licence
 
 MIT License. See [LICENSE](LICENSE).
+
+No third-party PDF library is bundled, so redistribution needs no extra licence notices.
+The bundled Windows App SDK and VC++ runtime follow Microsoft's redistribution terms.

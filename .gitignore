@@ -37,8 +37,9 @@ tests/fixtures/*.pdf
 !tests/fixtures/locked.pdf
 
 # CLI / テストの一時出力
+# 書き出し中の一時ファイルは <出力名>.<番号>.tmp（ADR 007）。
 tests/out/
-*.png.tmp
+*.tmp
 
 # OS
 Thumbs.db

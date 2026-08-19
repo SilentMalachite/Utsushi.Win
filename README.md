@@ -2,7 +2,11 @@
 
 複数ページの PDF をページごとの PNG（または JPEG）に変換する Windows デスクトップアプリです。
 
-[English](README.en.md)
+[![CI](https://github.com/SilentMalachite/Utsushi.Win/actions/workflows/ci.yml/badge.svg)](https://github.com/SilentMalachite/Utsushi.Win/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-lightgrey)
+
+[English](README.en.md) ｜ [変更履歴](CHANGELOG.md) ｜ [設計判断の記録](docs/decisions/README.md) ｜ [開発への参加](CONTRIBUTING.md)
 
 ## 特徴
 
@@ -12,6 +16,14 @@
 - **GUI と CLI の両方。** 手で操作するときは `Utsushi.exe`、自動処理には `utsushi-cli.exe`。
 - **日本語で失敗の理由を伝えます。** ページ単位の失敗を握りつぶさず、どのページがなぜ駄目だったかを一覧にします。
 - **キーボードとスクリーンリーダに対応。** すべての操作がキーボードだけで完結します。
+- **まとめて変換できます。** 複数の PDF を選ぶか、フォルダを渡せば配下の PDF を再帰的に処理します。
+- **PNG と JPEG。** 解像度は DPI・長辺のピクセル数・倍率の 3 通りで指定できます。
+
+## 入手
+
+[Releases](https://github.com/SilentMalachite/Utsushi.Win/releases) から
+`Utsushi-<版数>-win-x64.zip` をダウンロードし、展開して `Utsushi.exe` を実行してください。
+インストールは不要です。自分でビルドする場合は[ビルド](#ビルド)を参照してください。
 
 ## 動作環境
 
@@ -84,13 +96,19 @@ utsushi-cli C:\scans -o out --format jpeg --quality 85
 
 `<先頭部分><区切り><連番>.png` の形になります。連番の桁数は総ページ数から自動で決まります
 （全 9 ページなら `doc_1.png`、全 10 ページなら `doc_01.png`）。
+拡張子は出力形式で決まり、JPEG のときは `.jpg` になります。
+複数の PDF をまとめて変換するときは、先頭部分が元の PDF の名前になり、桁数はファイルごとに決まります。
+
+Windows で使えない文字（`\ / : * ? " < > |`）は `_` に置き換え、`CON` や `LPT1` などの
+予約名には末尾に `_` を付けます。
 
 ## 既知の制限
 
 - **GUI ではパスワード付き PDF を変換できません。** 保護されている旨を表示します。
   CLI の `--password` は使えます。
-- 出力 PNG の**寸法**はどの環境でも同じになりますが、**画素値**は表示スケールによってわずかに変わります。
-  Windows の PDF 描画 API が表示スケールに応じた大きさで描くため、指定どおりの寸法へ揃え直しているためです。
+- 出力の**寸法**はどの環境でも同じになりますが、**画素値**は表示スケールや同時描画の本数によって
+  わずかに変わります。Windows の PDF 描画 API が表示スケールに応じた大きさで描くため、
+  指定どおりの寸法へ揃え直しているためです。
 - 対応する出力形式は PNG と JPEG です。WebP は Windows 標準にエンコーダが無いため対応していません。
 - 一度に扱える PDF は 1000 件までです。
 
@@ -115,6 +133,9 @@ powershell -File tools\New-FixturePdf.ps1
 # 単体テスト
 .\build\bin\x64\Release\UtsushiCore.Tests.exe
 
+# UtsushiCore が WinRT に依存していないことの検査
+powershell -File tools\Test-CoreIsWinRTFree.ps1
+
 # CLI の E2E 検証
 powershell -File tools\Invoke-E2ETest.ps1
 
@@ -131,8 +152,19 @@ powershell -File tools\New-ReleasePackage.ps1
 | `UtsushiApp` | WinUI 3 の GUI `Utsushi.exe` |
 | `UtsushiCore.Tests` | Catch2 v3 による単体テスト |
 
-設計上の判断は `docs/decisions/` に ADR として残しています。
+仕様と開発の方針は [`CLAUDE.md`](CLAUDE.md)、個別の設計判断は
+[`docs/decisions/`](docs/decisions/README.md) に ADR として残しています。
+
+## 開発に参加する
+
+手順は [CONTRIBUTING.md](CONTRIBUTING.md) にまとめてあります。
+不具合の報告・機能の提案は [Issue](https://github.com/SilentMalachite/Utsushi.Win/issues) へ、
+脆弱性の報告は [SECURITY.md](SECURITY.md) の手順でお願いします。
+参加にあたっては [行動規範](CODE_OF_CONDUCT.md) に従ってください。
 
 ## ライセンス
 
 MIT License. [LICENSE](LICENSE) を参照してください。
+
+外部の PDF ライブラリを含まないため、再頒布にあたって追加のライセンス表示は要りません。
+同梱している Windows App SDK と VC++ ランタイムは Microsoft の再頒布条件に従います。

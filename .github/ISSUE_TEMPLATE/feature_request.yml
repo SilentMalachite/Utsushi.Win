@@ -1,0 +1,47 @@
+name: 機能の提案
+description: こういうことができると助かる、という提案
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提案ありがとうございます。
+        判断の材料として、**何をしたいのか**（困っている場面）を先に書いていただけると助かります。
+        実現の方法はこちらで考えられますが、困りごとは書いた人にしか分からないためです。
+
+        現時点で対象外と決めているものは
+        [README の「既知の制限」](https://github.com/SilentMalachite/Utsushi.Win/blob/main/README.md#既知の制限) と
+        [設計判断の記録](https://github.com/SilentMalachite/Utsushi.Win/blob/main/docs/decisions/README.md) にあります。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 困っている場面
+      description: どんな作業のときに、何が面倒ですか。
+      placeholder: |
+        毎週 30 個ほどのスキャン PDF を PNG にしていて、変換のたびに DPI を設定し直すのが手間です。
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: こうなると良いという案
+      description: 思いついている案があれば。無ければ空欄で構いません。
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: いま取っている回避策
+      description: 別のソフトを併用している、手作業で済ませている、など。
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: どちらで使いたいですか
+      options:
+        - GUI（Utsushi.exe）
+        - CLI（utsushi-cli.exe）
+        - 両方
+    validations:
+      required: true
