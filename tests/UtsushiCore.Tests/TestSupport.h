@@ -36,6 +36,9 @@ private:
 // PNG として読めなければ {0, 0} を返す。
 PixelSize readPngSize(const std::filesystem::path& file);
 
+// JPEG の SOF セグメントから幅・高さを読む。JPEG として読めなければ {0, 0} を返す。
+PixelSize readJpegSize(const std::filesystem::path& file);
+
 // dir 直下のファイルを名前順で列挙する（サブディレクトリは見ない）。
 std::vector<std::filesystem::path> filesIn(const std::filesystem::path& dir);
 

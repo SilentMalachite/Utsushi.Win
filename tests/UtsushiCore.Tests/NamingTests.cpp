@@ -145,3 +145,26 @@ TEST_CASE("stem: 拡張子は常に .png", "[naming][stem]") {
     REQUIRE(name.size() > 4u);
     REQUIRE(name.substr(name.size() - 4u) == L".png");
 }
+
+// --- 出力形式による拡張子（ADR 008）------------------------------------------
+
+TEST_CASE("形式: 既定は PNG のまま", "[naming][format]") {
+    REQUIRE(makeOutputFileName(named(L"doc"), 1u, 9u, utsushi::OutputFormat::Png) == L"doc_1.png");
+}
+
+TEST_CASE("形式: JPEG は .jpg になる", "[naming][format]") {
+    REQUIRE(makeOutputFileName(named(L"doc"), 1u, 9u, utsushi::OutputFormat::Jpeg) == L"doc_1.jpg");
+}
+
+TEST_CASE("形式: 桁数と開始番号の扱いは形式で変わらない", "[naming][format]") {
+    NamingOptions naming = named(L"doc");
+    naming.minDigits  = 4;
+    naming.startIndex = 10;
+
+    REQUIRE(makeOutputFileName(naming, 3u, 12u, utsushi::OutputFormat::Jpeg) == L"doc_0012.jpg");
+    REQUIRE(makeOutputFileName(naming, 3u, 12u, utsushi::OutputFormat::Png) == L"doc_0012.png");
+}
+
+TEST_CASE("形式: stem が空でも拡張子だけは形式に従う", "[naming][format]") {
+    REQUIRE(makeOutputFileName(named(L""), 1u, 12u, utsushi::OutputFormat::Jpeg) == L"01.jpg");
+}

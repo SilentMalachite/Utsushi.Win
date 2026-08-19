@@ -119,6 +119,33 @@
                             AutomationProperties.Name="倍率" />
                     </Grid>
 
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox
+                            x:Name="FormatCombo"
+                            Grid.Column="0"
+                            Header="出力形式"
+                            SelectedIndex="0"
+                            SelectionChanged="OnFormatChanged"
+                            AutomationProperties.Name="出力形式">
+                            <ComboBoxItem Content="PNG（可逆・透過できる）" />
+                            <ComboBoxItem Content="JPEG（軽い・透過できない）" />
+                        </ComboBox>
+                        <NumberBox
+                            x:Name="QualityBox"
+                            Grid.Column="1"
+                            Header="JPEG の画質"
+                            Value="90"
+                            Minimum="1"
+                            Maximum="100"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="OnRenderOptionChanged"
+                            AutomationProperties.Name="JPEG の画質（1 から 100）" />
+                    </Grid>
+
                     <CheckBox
                         x:Name="TransparentCheck"
                         Content="背景を透過にする"

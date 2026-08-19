@@ -46,6 +46,12 @@ std::optional<std::uint32_t> toUint32(const std::wstring& text) {
     return static_cast<std::uint32_t>(value);
 }
 
+std::optional<OutputFormat> toOutputFormat(const std::wstring& text) {
+    if (text == L"png")  { return OutputFormat::Png; }
+    if (text == L"jpeg") { return OutputFormat::Jpeg; }
+    return std::nullopt;
+}
+
 std::optional<OverwritePolicy> toOverwritePolicy(const std::wstring& text) {
     if (text == L"skip")    { return OverwritePolicy::Skip; }
     if (text == L"replace") { return OverwritePolicy::Replace; }
@@ -64,7 +70,7 @@ CliParseResult failure(std::wstring message) {
 
 std::wstring usageText() {
     return
-        L"utsushi-cli — 複数ページ PDF を PNG に変換する\n"
+        L"utsushi-cli — 複数ページ PDF を PNG / JPEG に変換する\n"
         L"\n"
         L"使い方:\n"
         L"  utsushi-cli <input.pdf> -o <outdir> [オプション]\n"
@@ -81,7 +87,9 @@ std::wstring usageText() {
         L"  --digits <桁数>       連番の最小桁数\n"
         L"  --start <番号>        連番の開始番号（既定 1）\n"
         L"  --password <文字列>   パスワード付き PDF を開く\n"
-        L"  --transparent         背景を透過にする\n"
+        L"  --format <形式>       png | jpeg（既定 png）\n"
+        L"  --quality <画質>      JPEG の画質 1〜100（既定 90）\n"
+        L"  --transparent         背景を透過にする（PNG のときだけ）\n"
         L"  --overwrite <方法>    skip | replace | rename（既定 skip）\n"
         L"  --workers <本数>      同時に描画する本数。0 = 自動（既定）、1 = 直列\n"
         L"  --json                結果を JSON で標準出力に出す\n"
@@ -180,6 +188,32 @@ CliParseResult parseCommandLine(const std::vector<std::wstring>& args) {
             continue;
         }
 
+        if (arg == L"--format") {
+            std::wstring value;
+            if (const auto error = takeValue(i, arg, value); !error.empty()) {
+                return failure(error);
+            }
+            const auto format = toOutputFormat(value);
+            if (!format) {
+                return failure(L"--format には png / jpeg のいずれかを指定してください: " + value);
+            }
+            result.options.render.format = *format;
+            continue;
+        }
+
+        if (arg == L"--quality") {
+            std::wstring value;
+            if (const auto error = takeValue(i, arg, value); !error.empty()) {
+                return failure(error);
+            }
+            const auto number = toUint32(value);
+            if (!number || *number < 1u || *number > 100u) {
+                return failure(L"--quality には 1〜100 の整数を指定してください: " + value);
+            }
+            result.options.render.jpegQuality = *number;
+            continue;
+        }
+
         if (arg == L"--workers") {
             std::wstring value;
             if (const auto error = takeValue(i, arg, value); !error.empty()) {
@@ -229,6 +263,11 @@ CliParseResult parseCommandLine(const std::vector<std::wstring>& args) {
 
     if (modes.count() > 1) {
         return failure(L"--dpi / --longest-edge / --scale は同時に指定できません。");
+    }
+    // JPEG に透明度は無い。黙って白背景にせず、始める前に伝える（ADR 008）。
+    if (result.options.render.format == OutputFormat::Jpeg &&
+        result.options.render.transparentBackground) {
+        return failure(L"--transparent は PNG のときだけ使えます。JPEG は透過を持てません。");
     }
     if (positionals.empty()) {
         return failure(L"入力 PDF を指定してください。");

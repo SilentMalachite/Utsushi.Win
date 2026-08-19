@@ -1,6 +1,8 @@
-# Utsushi
+| `--format <format>` | `png` / `jpeg` (default `png`) |
+| `--quality <value>` | JPEG quality, 1-100 (default 90) |
+| `--transparent` | Render with a transparent background (PNG only) |# Utsushi
 
-A Windows desktop app that converts a multi-page PDF into one PNG per page.
+A Windows desktop app that converts a multi-page PDF into one PNG (or JPEG) per page.
 
 [日本語](README.md)
 
@@ -52,7 +54,9 @@ utsushi-cli <input.pdf> -o <outdir> [options]
 | `--digits <n>` | Minimum number of digits in the sequence number |
 | `--start <n>` | First sequence number (default 1) |
 | `--password <text>` | Open a password-protected PDF |
-| `--transparent` | Render with a transparent background |
+| `--format <format>` | `png` / `jpeg` (default `png`) |
+| `--quality <value>` | JPEG quality, 1-100 (default 90) |
+| `--transparent` | Render with a transparent background (PNG only) |
 | `--overwrite <mode>` | `skip` / `replace` / `rename` (default `skip`) |
 | `--workers <count>` | Pages rendered at the same time. `0` = auto (default), `1` = serial |
 | `--json` | Write the result to stdout as JSON |

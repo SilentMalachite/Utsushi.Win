@@ -234,3 +234,63 @@ TEST_CASE("CLI: オプションの順序は問わない", "[cli]") {
 TEST_CASE("CLI: 使い方の文言が空でない", "[cli]") {
     REQUIRE_FALSE(usageText().empty());
 }
+
+// --- 出力形式（ADR 008）------------------------------------------------------
+
+TEST_CASE("CLI: --format の既定は png", "[cli][format]") {
+    const auto result = parseCommandLine(minimal);
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.render.format == utsushi::OutputFormat::Png);
+    REQUIRE(result.options.render.jpegQuality == 90u);
+}
+
+TEST_CASE("CLI: --format jpeg", "[cli][format]") {
+    const auto result = parseCommandLine(with({L"--format", L"jpeg"}));
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.render.format == utsushi::OutputFormat::Jpeg);
+}
+
+TEST_CASE("CLI: --format png を明示できる", "[cli][format]") {
+    const auto result = parseCommandLine(with({L"--format", L"png"}));
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.render.format == utsushi::OutputFormat::Png);
+}
+
+TEST_CASE("CLI: --format の不正値はエラー", "[cli][format][error]") {
+    REQUIRE_FALSE(parseCommandLine(with({L"--format", L"webp"})).ok);
+    REQUIRE_FALSE(parseCommandLine(with({L"--format", L"JPEG"})).ok);
+    REQUIRE_FALSE(parseCommandLine(with({L"--format"})).ok);
+}
+
+TEST_CASE("CLI: --quality", "[cli][format]") {
+    const auto result = parseCommandLine(with({L"--format", L"jpeg", L"--quality", L"75"}));
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.render.jpegQuality == 75u);
+}
+
+TEST_CASE("CLI: --quality の範囲は 1..100", "[cli][format][error]") {
+    REQUIRE(parseCommandLine(with({L"--quality", L"1"})).ok);
+    REQUIRE(parseCommandLine(with({L"--quality", L"100"})).ok);
+    REQUIRE_FALSE(parseCommandLine(with({L"--quality", L"0"})).ok);
+    REQUIRE_FALSE(parseCommandLine(with({L"--quality", L"101"})).ok);
+    REQUIRE_FALSE(parseCommandLine(with({L"--quality", L"high"})).ok);
+}
+
+TEST_CASE("CLI: JPEG と --transparent は同時に指定できない", "[cli][format][error]") {
+    // JPEG に透明度は無い。黙って白背景にせず、開始前に伝える（ADR 008）。
+    const auto result = parseCommandLine(with({L"--format", L"jpeg", L"--transparent"}));
+
+    REQUIRE_FALSE(result.ok);
+    REQUIRE_FALSE(result.errorMessage.empty());
+}
+
+TEST_CASE("CLI: PNG なら --transparent は通る", "[cli][format]") {
+    const auto result = parseCommandLine(with({L"--format", L"png", L"--transparent"}));
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.render.transparentBackground);
+}

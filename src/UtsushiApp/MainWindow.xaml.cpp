@@ -144,6 +144,8 @@ namespace winrt::Utsushi::implementation
         model_.render.scale                 = settings.scale;
         model_.render.transparentBackground = settings.transparentBackground;
         model_.render.mode                  = settings.mode;
+        model_.render.format                = settings.format;
+        model_.render.jpegQuality           = settings.jpegQuality;
         model_.naming.separator             = settings.separator;
         model_.naming.minDigits             = settings.minDigits;
         model_.naming.startIndex            = settings.startIndex;
@@ -161,6 +163,8 @@ namespace winrt::Utsushi::implementation
         LongestEdgeBox().Value(static_cast<double>(settings.longestEdgePx));
         ScaleBox().Value(settings.scale);
         TransparentCheck().IsChecked(settings.transparentBackground);
+        FormatCombo().SelectedIndex(settings.format == utsushi::OutputFormat::Jpeg ? 1 : 0);
+        QualityBox().Value(static_cast<double>(settings.jpegQuality));
         DigitsBox().Value(static_cast<double>(settings.minDigits));
         StartIndexBox().Value(static_cast<double>(settings.startIndex));
 
@@ -182,6 +186,8 @@ namespace winrt::Utsushi::implementation
         settings.longestEdgePx         = model_.render.longestEdgePx;
         settings.scale                 = model_.render.scale;
         settings.transparentBackground = model_.render.transparentBackground;
+        settings.format                = model_.render.format;
+        settings.jpegQuality           = model_.render.jpegQuality;
         settings.separator             = model_.naming.separator;
         settings.minDigits             = model_.naming.minDigits;
         settings.startIndex            = model_.naming.startIndex;
@@ -371,6 +377,18 @@ namespace winrt::Utsushi::implementation
         refreshUi();
     }
 
+    void MainWindow::OnFormatChanged(winrt::Windows::Foundation::IInspectable const&,
+                                     SelectionChangedEventArgs const&)
+    {
+        if (!initialized_)
+        {
+            return;
+        }
+
+        pullOptionsFromControls();
+        refreshUi();
+    }
+
     void MainWindow::OnPageRangeChanged(winrt::Windows::Foundation::IInspectable const&,
                                         TextChangedEventArgs const&)
     {
@@ -427,8 +445,15 @@ namespace winrt::Utsushi::implementation
         model_.render.dpi           = readNumber(DpiBox(), 150.0);
         model_.render.longestEdgePx = static_cast<std::uint32_t>(readNumber(LongestEdgeBox(), 2000.0));
         model_.render.scale         = readNumber(ScaleBox(), 1.0);
+
+        // 出力形式（ADR 008）。JPEG に透明度は無いので、透過は PNG のときだけ効かせる。
+        model_.render.format = FormatCombo().SelectedIndex() == 1 ? utsushi::OutputFormat::Jpeg
+                                                                  : utsushi::OutputFormat::Png;
+        model_.render.jpegQuality = static_cast<std::uint32_t>(readNumber(QualityBox(), 90.0));
+
         const auto transparent = TransparentCheck().IsChecked();
-        model_.render.transparentBackground = transparent && transparent.Value();
+        model_.render.transparentBackground =
+            transparent && transparent.Value() && model_.render.format == utsushi::OutputFormat::Png;
 
         model_.pageSpec         = PageRangeBox().Text();
         model_.naming.stem      = StemBox().Text();
@@ -461,6 +486,11 @@ namespace winrt::Utsushi::implementation
         DpiBox().IsEnabled(mode == utsushi::ScaleMode::Dpi);
         LongestEdgeBox().IsEnabled(mode == utsushi::ScaleMode::LongestEdge);
         ScaleBox().IsEnabled(mode == utsushi::ScaleMode::Scale);
+
+        // 画質は JPEG のときだけ、透過は PNG のときだけ触れるようにする（ADR 008）。
+        const bool isJpeg = model_.render.format == utsushi::OutputFormat::Jpeg;
+        QualityBox().IsEnabled(isJpeg);
+        TransparentCheck().IsEnabled(!isJpeg);
 
         const auto pageError = model_.pageRangeError();
         PageRangeErrorText().Text(winrt::hstring{pageError});

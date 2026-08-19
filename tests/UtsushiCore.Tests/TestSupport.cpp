@@ -155,6 +155,42 @@ PixelSize readPngSize(const fs::path& file) {
     return PixelSize{readBigEndian32(header + 16), readBigEndian32(header + 20)};
 }
 
+// JPEG の SOF セグメントから寸法を読む。マーカを順に辿るだけでデコーダには頼らない。
+PixelSize readJpegSize(const fs::path& file) {
+    std::ifstream input(file, std::ios::binary);
+    if (!input) {
+        return PixelSize{0u, 0u};
+    }
+
+    const std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(input),
+                                           std::istreambuf_iterator<char>()};
+    if (bytes.size() < 4u || bytes[0] != 0xFF || bytes[1] != 0xD8) {
+        return PixelSize{0u, 0u};   // SOI が無い
+    }
+
+    for (std::size_t i = 2; i + 9 < bytes.size();) {
+        if (bytes[i] != 0xFF) {
+            ++i;
+            continue;
+        }
+
+        const unsigned char marker = bytes[i + 1];
+        const std::size_t   length = (static_cast<std::size_t>(bytes[i + 2]) << 8) | bytes[i + 3];
+
+        // SOF0〜SOF15（DHT/JPG/DAC を除く）に寸法が入っている。
+        const bool isStartOfFrame = marker >= 0xC0 && marker <= 0xCF &&
+                                    marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
+        if (isStartOfFrame) {
+            const std::uint32_t height = (static_cast<std::uint32_t>(bytes[i + 5]) << 8) | bytes[i + 6];
+            const std::uint32_t width  = (static_cast<std::uint32_t>(bytes[i + 7]) << 8) | bytes[i + 8];
+            return PixelSize{width, height};
+        }
+
+        i += 2 + length;
+    }
+    return PixelSize{0u, 0u};
+}
+
 std::vector<fs::path> filesIn(const fs::path& dir) {
     std::vector<fs::path> files;
     if (!fs::exists(dir)) {

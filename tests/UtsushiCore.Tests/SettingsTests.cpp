@@ -231,3 +231,41 @@ TEST_CASE("defaultSettingsPath: LOCALAPPDATA 配下の Utsushi を指す", "[set
     REQUIRE(path.filename() == L"settings.json");
     REQUIRE(path.parent_path().filename() == L"Utsushi");
 }
+
+// --- 出力形式（ADR 008）------------------------------------------------------
+
+TEST_CASE("Settings: 形式と画質の既定は PNG / 90", "[settings][format]") {
+    const Settings settings{};
+
+    REQUIRE(settings.format == utsushi::OutputFormat::Png);
+    REQUIRE(settings.jpegQuality == 90u);
+}
+
+TEST_CASE("fromJson: 形式と画質を往復できる", "[settings][json][format]") {
+    Settings settings{};
+    settings.format      = utsushi::OutputFormat::Jpeg;
+    settings.jpegQuality = 75;
+
+    const auto restored = fromJson(toJson(settings));
+
+    REQUIRE(restored.hasValue());
+    REQUIRE(restored.value().format == utsushi::OutputFormat::Jpeg);
+    REQUIRE(restored.value().jpegQuality == 75u);
+}
+
+TEST_CASE("fromJson: 範囲外の画質は既定のままにする", "[settings][json][format]") {
+    const auto tooHigh = fromJson(LR"({"jpegQuality": 400})");
+    const auto zero    = fromJson(LR"({"jpegQuality": 0})");
+
+    REQUIRE(tooHigh.hasValue());
+    REQUIRE(tooHigh.value().jpegQuality == 90u);
+    REQUIRE(zero.hasValue());
+    REQUIRE(zero.value().jpegQuality == 90u);
+}
+
+TEST_CASE("fromJson: 知らない形式名は既定のままにする", "[settings][json][format]") {
+    const auto restored = fromJson(LR"({"format": "webp"})");
+
+    REQUIRE(restored.hasValue());
+    REQUIRE(restored.value().format == utsushi::OutputFormat::Png);
+}

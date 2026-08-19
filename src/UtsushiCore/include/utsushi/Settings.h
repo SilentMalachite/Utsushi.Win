@@ -23,6 +23,8 @@ struct Settings {
     std::uint32_t   longestEdgePx         = 2000;
     double          scale                 = 1.0;
     bool            transparentBackground = false;
+    OutputFormat    format                = OutputFormat::Png;   // ADR 008
+    std::uint32_t   jpegQuality           = 90;                  // 1..100
     std::wstring    separator             = L"_";
     std::uint32_t   minDigits             = 0;
     std::uint32_t   startIndex            = 1;

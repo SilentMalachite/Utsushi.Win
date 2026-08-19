@@ -70,17 +70,19 @@ std::wstring padded(std::uint32_t value, std::uint32_t width) {
 
 std::wstring makeOutputFileName(const NamingOptions& n,
                                 std::uint32_t pageNumber,
-                                std::uint32_t totalPages) {
-    const std::wstring  stem   = sanitizeStem(n.stem);
-    const std::uint32_t digits = std::max(n.minDigits, decimalDigits(totalPages));
-    const std::uint32_t number = n.startIndex + (pageNumber - 1u);
+                                std::uint32_t totalPages,
+                                OutputFormat format) {
+    const std::wstring  stem      = sanitizeStem(n.stem);
+    const std::uint32_t digits    = std::max(n.minDigits, decimalDigits(totalPages));
+    const std::uint32_t number    = n.startIndex + (pageNumber - 1u);
+    const std::wstring  extension = (format == OutputFormat::Jpeg) ? L".jpg" : L".png";
 
     // stem が空のときは区切り文字も付けない。先頭が "_" のファイルができるのを避けるため。
     if (stem.empty()) {
-        return padded(number, digits) + L".png";
+        return padded(number, digits) + extension;
     }
 
-    return stem + n.separator + padded(number, digits) + L".png";
+    return stem + n.separator + padded(number, digits) + extension;
 }
 
 } // namespace utsushi

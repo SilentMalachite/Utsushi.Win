@@ -6,6 +6,7 @@
 //
 #include <winrt/Windows.Data.Pdf.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>   // BitmapPropertySet の IMap を使うため
 #include <winrt/Windows.Graphics.Imaging.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Storage.Streams.h>
@@ -52,7 +53,9 @@ wpdf::PdfPageRenderOptions makeRenderOptions(std::uint32_t requestWidth,
                                              const RenderOptions& options);
 
 // 実際の描画結果を target ちょうどの寸法に揃え直す（ADR 004）。
-ExactEncodeResult encodeExactSize(const InMemoryRandomAccessStream& rendered, PixelSize target);
+// 出力形式が JPEG なら、ここで PNG から JPEG へ符号化し直す（ADR 008）。
+ExactEncodeResult encodeExactSize(const InMemoryRandomAccessStream& rendered, PixelSize target,
+                                  const RenderOptions& options);
 
 // --- 描画の段取り（直列と並列で共有する。ADR 007）------------------------------
 

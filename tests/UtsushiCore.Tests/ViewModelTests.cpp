@@ -320,3 +320,20 @@ TEST_CASE("ProgressAnnouncer: reset すると最初からやり直せる", "[vie
     announcer.reset();
     REQUIRE(announcer.shouldAnnounce(RenderProgress{2u, 40u, 2u}, 100u));
 }
+
+// --- 出力形式（ADR 008）------------------------------------------------------
+
+TEST_CASE("ViewModel: JPEG を選ぶと例の拡張子が .jpg になる", "[viewmodel][format]") {
+    auto model = loadedModel();
+    model.render.format = utsushi::OutputFormat::Jpeg;
+
+    REQUIRE(model.fileNameExample() == L"例: p12_01.jpg 〜 p12_12.jpg");
+}
+
+TEST_CASE("ViewModel: PNG に戻すと例も .png に戻る", "[viewmodel][format]") {
+    auto model = loadedModel();
+    model.render.format = utsushi::OutputFormat::Jpeg;
+    model.render.format = utsushi::OutputFormat::Png;
+
+    REQUIRE(model.fileNameExample() == L"例: p12_01.png 〜 p12_12.png");
+}

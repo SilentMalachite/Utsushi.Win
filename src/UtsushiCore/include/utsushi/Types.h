@@ -13,6 +13,9 @@ namespace utsushi {
 // 出力解像度の決め方。
 enum class ScaleMode { Dpi, LongestEdge, Scale };
 
+// 出力ファイルの形式（ADR 008）。WebP は Windows 標準にエンコーダが無いので入れない。
+enum class OutputFormat { Png, Jpeg };
+
 struct RenderOptions {
     ScaleMode     mode           = ScaleMode::Dpi;
     double        dpi            = 150.0;   // mode == Dpi
@@ -21,6 +24,10 @@ struct RenderOptions {
     std::uint32_t maxEdgePx      = 20000;   // 安全上限（§4.5）
     std::uint64_t maxPixelBytes  = 512ull * 1024 * 1024;
     bool          transparentBackground = false;
+
+    // 出力形式と JPEG の画質（ADR 008）。画質は 1..100。Png のときは使わない。
+    OutputFormat  format      = OutputFormat::Png;
+    std::uint32_t jpegQuality = 90;
 
     // 並列描画のワーカ数（ADR 007）。0 = 自動（min(4, ハードウェア並列数)）。
     // コア API の既定は 1（直列）。自動を既定にするのは CLI と GUI の側。

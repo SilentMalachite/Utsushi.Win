@@ -80,12 +80,13 @@ std::wstring MainViewModel::fileNameExample() const {
     }
 
     const std::uint32_t total = pageCount == 0 ? static_cast<std::uint32_t>(pages.size()) : pageCount;
-    const auto first = makeOutputFileName(effective, pages.front(), total);
+    const auto first = makeOutputFileName(effective, pages.front(), total, render.format);
     if (pages.size() == 1) {
         return L"例: " + first;
     }
 
-    return L"例: " + first + L" 〜 " + makeOutputFileName(effective, pages.back(), total);
+    const auto last = makeOutputFileName(effective, pages.back(), total, render.format);
+    return L"例: " + first + L" 〜 " + last;
 }
 
 std::wstring MainViewModel::pageRangeError() const {

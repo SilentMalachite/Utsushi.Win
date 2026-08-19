@@ -114,8 +114,10 @@ std::vector<PageJob> planJobs(const PdfDocument& document,
             continue;
         }
 
-        PageJob job = resolveTarget(
-            outputDir, makeOutputFileName(naming, pageNumber, totalPages), overwrite, reserved);
+        const std::wstring fileName =
+            makeOutputFileName(naming, pageNumber, totalPages, options.format);
+
+        PageJob job    = resolveTarget(outputDir, fileName, overwrite, reserved);
         job.pageNumber = pageNumber;
         job.size       = size;
         jobs.push_back(std::move(job));
@@ -154,7 +156,7 @@ PageResult renderJob(const wpdf::PdfDocument& document, const PageJob& job,
     page.RenderToStreamAsync(stream, makeRenderOptions(requestWidth, options)).get();
     page.Close();
 
-    const auto encoded = encodeExactSize(stream, job.size);
+    const auto encoded = encodeExactSize(stream, job.size, options);
     if (requestWidth > 0u && encoded.renderedSize.width > 0u) {
         scaleHint = static_cast<double>(encoded.renderedSize.width) / static_cast<double>(requestWidth);
     }

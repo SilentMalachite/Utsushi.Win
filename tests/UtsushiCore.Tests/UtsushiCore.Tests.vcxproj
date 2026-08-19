@@ -81,6 +81,7 @@
     <ClCompile Include="GeometryTests.cpp" />
     <ClCompile Include="NamingTests.cpp" />
     <ClCompile Include="PdfOpenTests.cpp" />
+    <ClCompile Include="JpegRenderTests.cpp" />
     <ClCompile Include="PdfRenderTests.cpp" />
     <ClCompile Include="ParallelRenderTests.cpp" />
     <ClCompile Include="RobustnessTests.cpp" />

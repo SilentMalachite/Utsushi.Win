@@ -5,6 +5,7 @@
 
 #include "utsushi/Errors.h"
 
+#include <algorithm>
 #include <fstream>
 #include <string>
 #include <string_view>
@@ -15,9 +16,14 @@ namespace {
 
 namespace fs = std::filesystem;
 
+using ::winrt::Windows::Foundation::PropertyType;
+using ::winrt::Windows::Graphics::Imaging::BitmapAlphaMode;
 using ::winrt::Windows::Graphics::Imaging::BitmapDecoder;
 using ::winrt::Windows::Graphics::Imaging::BitmapEncoder;
 using ::winrt::Windows::Graphics::Imaging::BitmapInterpolationMode;
+using ::winrt::Windows::Graphics::Imaging::BitmapPixelFormat;
+using ::winrt::Windows::Graphics::Imaging::BitmapPropertySet;
+using ::winrt::Windows::Graphics::Imaging::BitmapTypedValue;
 using ::winrt::Windows::Storage::Streams::DataReader;
 
 } // namespace
@@ -115,28 +121,59 @@ wpdf::PdfPageRenderOptions makeRenderOptions(std::uint32_t requestWidth,
     return renderOptions;
 }
 
+namespace {
+
+// JPEG の画質は BitmapPropertySet の ImageQuality（0.0〜1.0）で渡す（ADR 008）。
+// PdfPageRenderOptions には画質の項目が無いので、描画とは別に符号化し直すしかない。
+BitmapPropertySet jpegProperties(std::uint32_t quality) {
+    const float clamped = static_cast<float>(std::min(100u, std::max(1u, quality))) / 100.0f;
+
+    BitmapPropertySet properties;
+    properties.Insert(L"ImageQuality",
+                      BitmapTypedValue{winrt::box_value(clamped), PropertyType::Single});
+    return properties;
+}
+
+} // namespace
+
 // DestinationWidth は物理ピクセルではなく DIP（実効ピクセル）として解釈され、
 // 出力 PNG は「指定値 x ディスプレイの拡大率」になる（ADR 004）。
 // そのままでは成果物がマシンごとに変わるので、指定どおりの寸法へ揃え直す。
-ExactEncodeResult encodeExactSize(const InMemoryRandomAccessStream& rendered, PixelSize target) {
+ExactEncodeResult encodeExactSize(const InMemoryRandomAccessStream& rendered, PixelSize target,
+                                  const RenderOptions& options) {
     ExactEncodeResult result{};
 
     auto decoder = BitmapDecoder::CreateAsync(rendered).get();
     result.renderedSize = PixelSize{decoder.PixelWidth(), decoder.PixelHeight()};
 
-    if (result.renderedSize.width == target.width && result.renderedSize.height == target.height) {
+    const bool sizeMatches =
+        result.renderedSize.width == target.width && result.renderedSize.height == target.height;
+
+    // PNG で寸法も合っているなら、描画結果をそのまま渡す。再符号化しない。
+    if (options.format == OutputFormat::Png && sizeMatches) {
         result.bytes = readAllBytes(rendered);
         return result;
     }
 
-    InMemoryRandomAccessStream resized;
-    auto encoder = BitmapEncoder::CreateForTranscodingAsync(resized, decoder).get();
+    InMemoryRandomAccessStream output;
+    BitmapEncoder              encoder{nullptr};
+
+    if (options.format == OutputFormat::Jpeg) {
+        encoder = BitmapEncoder::CreateAsync(BitmapEncoder::JpegEncoderId(), output,
+                                             jpegProperties(options.jpegQuality)).get();
+        // JPEG は透過を持てないので、アルファは落として色だけ渡す（ADR 008）。
+        encoder.SetSoftwareBitmap(
+            decoder.GetSoftwareBitmapAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore).get());
+    } else {
+        encoder = BitmapEncoder::CreateForTranscodingAsync(output, decoder).get();
+    }
+
     encoder.BitmapTransform().ScaledWidth(target.width);
     encoder.BitmapTransform().ScaledHeight(target.height);
     encoder.BitmapTransform().InterpolationMode(BitmapInterpolationMode::Fant);
     encoder.FlushAsync().get();
 
-    result.bytes = readAllBytes(resized);
+    result.bytes = readAllBytes(output);
     return result;
 }
 

@@ -40,6 +40,14 @@ std::wstring modeName(ScaleMode mode) {
     }
 }
 
+std::wstring formatName(OutputFormat format) {
+    switch (format) {
+    case OutputFormat::Jpeg: return L"jpeg";
+    case OutputFormat::Png:
+    default:                 return L"png";
+    }
+}
+
 std::wstring policyName(OverwritePolicy policy) {
     switch (policy) {
     case OverwritePolicy::Replace: return L"replace";
@@ -246,6 +254,8 @@ std::wstring toJson(const Settings& settings) {
     json += L"  \"separator\": \"" + escaped(settings.separator) + L"\",\n";
     json += L"  \"minDigits\": " + std::to_wstring(settings.minDigits) + L",\n";
     json += L"  \"startIndex\": " + std::to_wstring(settings.startIndex) + L",\n";
+    json += L"  \"format\": \"" + formatName(settings.format) + L"\",\n";
+    json += L"  \"jpegQuality\": " + std::to_wstring(settings.jpegQuality) + L",\n";
     json += L"  \"overwrite\": \"" + policyName(settings.overwrite) + L"\"\n";
     json += L"}\n";
     return json;
@@ -271,6 +281,17 @@ Expected<Settings, ErrorCode> fromJson(std::wstring_view json) {
         if (mode->text == L"longestEdge") { settings.mode = ScaleMode::LongestEdge; }
         else if (mode->text == L"scale")  { settings.mode = ScaleMode::Scale; }
         else if (mode->text == L"dpi")    { settings.mode = ScaleMode::Dpi; }
+    }
+    // 画質は 1..100。範囲外は既定のままにする（ADR 008）。
+    std::uint32_t quality = settings.jpegQuality;
+    readUint32(*members, L"jpegQuality", quality, true);
+    if (quality >= 1u && quality <= 100u) {
+        settings.jpegQuality = quality;
+    }
+
+    if (const RawValue* format = find(*members, L"format", RawValue::Kind::String)) {
+        if (format->text == L"jpeg")     { settings.format = OutputFormat::Jpeg; }
+        else if (format->text == L"png") { settings.format = OutputFormat::Png; }
     }
     if (const RawValue* policy = find(*members, L"overwrite", RawValue::Kind::String)) {
         if (policy->text == L"replace")     { settings.overwrite = OverwritePolicy::Replace; }
