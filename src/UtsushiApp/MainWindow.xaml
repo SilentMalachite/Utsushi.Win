@@ -36,12 +36,17 @@
                             x:Name="PickPdfButton"
                             Content="PDF を選択"
                             Click="OnPickPdf"
-                            AutomationProperties.Name="PDF を選択" />
+                            AutomationProperties.Name="PDF を選択（複数選べます）" />
+                        <Button
+                            x:Name="PickInputFolderButton"
+                            Content="フォルダを選択"
+                            Click="OnPickInputFolder"
+                            AutomationProperties.Name="PDF の入ったフォルダを選択（配下も探します）" />
                         <TextBlock
                             x:Name="InputPathText"
                             VerticalAlignment="Center"
                             TextWrapping="Wrap"
-                            Text="未選択です。この画面に PDF をドラッグしても開けます。" />
+                            Text="未選択です。この画面に PDF やフォルダをドラッグしても開けます。" />
                     </StackPanel>
                     <TextBlock
                         x:Name="DocumentSummaryText"

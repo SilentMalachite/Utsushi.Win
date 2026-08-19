@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "utsushi/Batch.h"
 #include "utsushi/Types.h"
 
 namespace utsushi {
@@ -18,6 +19,8 @@ namespace utsushi {
 // 画面の状態。値型なのでコピーして自由に試験できる。
 struct MainViewModel {
     // --- 読み込んだ文書 ---
+    // inputs が 2 件以上なら一括処理（ADR 009）。inputPath はプレビューに使う代表の 1 件。
+    std::vector<std::filesystem::path> inputs;
     std::filesystem::path inputPath;
     std::uint32_t         pageCount = 0;
     PageSizeDip           firstPageSize{0.0, 0.0};
@@ -30,7 +33,14 @@ struct MainViewModel {
     OverwritePolicy       overwrite = OverwritePolicy::Skip;
     std::wstring          pageSpec;
 
+    // 一括処理かどうか（PDF が 2 件以上）。
+    bool isBatch() const;
+
+    // 「a.pdf」「12 個の PDF（先頭: a.pdf）」
+    std::wstring inputSummary() const;
+
     // 出力ファイル名に実際に使う stem。naming.stem が空なら入力ファイル名を使う。
+    // 一括処理では常に元のファイル名を使う（ADR 009）。
     std::wstring effectiveStem() const;
 
     // 「全 12 ページ / 1 ページ目 793 × 1123 px（96dpi 換算）」
@@ -82,5 +92,19 @@ std::wstring formatResultHeadline(const RenderReport& report);
 
 // 失敗したページの一覧。「3 ページ目: 出力サイズが大きすぎます。…」
 std::vector<std::wstring> formatFailureList(const RenderReport& report);
+
+// --- 一括処理（ADR 009）------------------------------------------------------
+
+// 「[2/12] scan.pdf 3 / 9 ページ」
+std::wstring formatBatchProgressText(const BatchProgress& progress);
+
+// 全体の進捗（0.0〜100.0）。ファイルの進み具合と、そのファイルの中の進み具合を合わせる。
+double batchProgressPercent(const BatchProgress& progress);
+
+// 「ファイル 11 成功 / 1 失敗 — 成功 108 ページ / 失敗 2 ページ」
+std::wstring formatBatchResultHeadline(const BatchReport& report);
+
+// 失敗の一覧。ファイルごと（開けなかった）とページごと（描けなかった）の両方を並べる。
+std::vector<std::wstring> formatBatchFailureList(const BatchReport& report);
 
 } // namespace utsushi

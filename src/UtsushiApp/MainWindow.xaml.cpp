@@ -58,7 +58,8 @@ namespace winrt::Utsushi::implementation
     // ダイアログも出ないことを実測した（ADR 005）。
     // 旧 Windows.Storage.Pickers + IInitializeWithWindow も §2.2 で禁止されているため、
     // Win32 のコモンアイテムダイアログを直接使う。
-    std::optional<std::filesystem::path> MainWindow::showOpenDialog(bool pickFolder)
+    std::optional<std::filesystem::path> MainWindow::showOpenDialog(bool pickFolder,
+                                                                    const wchar_t* title)
     {
         HWND owner{};
         if (auto native = try_as<::IWindowNative>())
@@ -80,14 +81,14 @@ namespace winrt::Utsushi::implementation
 
         if (pickFolder)
         {
-            dialog->SetTitle(L"出力先フォルダを選択");
+            dialog->SetTitle(title != nullptr ? title : L"出力先フォルダを選択");
             dialog->SetOkButtonLabel(L"このフォルダを使う");
         }
         else
         {
             static const COMDLG_FILTERSPEC filters[] = {{L"PDF ファイル", L"*.pdf"}};
             dialog->SetFileTypes(1, filters);
-            dialog->SetTitle(L"PDF を選択");
+            dialog->SetTitle(title != nullptr ? title : L"PDF を選択");
             dialog->SetOkButtonLabel(L"開く");
         }
 
@@ -111,6 +112,64 @@ namespace winrt::Utsushi::implementation
         std::filesystem::path result{raw};
         ::CoTaskMemFree(raw);
         return result;
+    }
+
+    // PDF を複数選ばせる（ADR 009）。取り消し時は空を返す。
+    std::vector<std::filesystem::path> MainWindow::showOpenPdfDialog()
+    {
+        HWND owner{};
+        if (auto native = try_as<::IWindowNative>())
+        {
+            native->get_WindowHandle(&owner);
+        }
+
+        winrt::com_ptr<IFileOpenDialog> dialog;
+        if (FAILED(::CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                      IID_PPV_ARGS(dialog.put()))))
+        {
+            return {};
+        }
+
+        DWORD options = 0;
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_ALLOWMULTISELECT);
+
+        static const COMDLG_FILTERSPEC filters[] = {{L"PDF ファイル", L"*.pdf"}};
+        dialog->SetFileTypes(1, filters);
+        dialog->SetTitle(L"PDF を選択（複数選べます）");
+        dialog->SetOkButtonLabel(L"開く");
+
+        if (FAILED(dialog->Show(owner)))
+        {
+            return {};   // 利用者が取り消した場合もここに来る。
+        }
+
+        winrt::com_ptr<IShellItemArray> items;
+        if (FAILED(dialog->GetResults(items.put())))
+        {
+            return {};
+        }
+
+        DWORD count = 0;
+        items->GetCount(&count);
+
+        std::vector<std::filesystem::path> picked;
+        for (DWORD i = 0; i < count; ++i)
+        {
+            winrt::com_ptr<IShellItem> item;
+            if (FAILED(items->GetItemAt(i, item.put())))
+            {
+                continue;
+            }
+
+            PWSTR raw = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &raw)) && raw != nullptr)
+            {
+                picked.emplace_back(raw);
+                ::CoTaskMemFree(raw);
+            }
+        }
+        return picked;
     }
 
     MainWindow::MainWindow()
@@ -227,13 +286,27 @@ namespace winrt::Utsushi::implementation
     {
         auto lifetime = get_strong();
 
-        const auto picked = showOpenDialog(false);
+        auto picked = showOpenPdfDialog();
+        if (picked.empty())
+        {
+            co_return;
+        }
+
+        co_await setInputsAsync(std::move(picked));
+    }
+
+    winrt::Windows::Foundation::IAsyncAction MainWindow::OnPickInputFolder(
+        winrt::Windows::Foundation::IInspectable const&, RoutedEventArgs const&)
+    {
+        auto lifetime = get_strong();
+
+        const auto picked = showOpenDialog(true, L"PDF の入ったフォルダを選択（配下も探します）");
         if (!picked)
         {
             co_return;
         }
 
-        co_await loadDocumentAsync(*picked);
+        co_await setInputsAsync({*picked});
     }
 
     void MainWindow::OnDragOver(winrt::Windows::Foundation::IInspectable const&,
@@ -242,7 +315,7 @@ namespace winrt::Utsushi::implementation
         if (args.DataView().Contains(winrt::Windows::ApplicationModel::DataTransfer::StandardDataFormats::StorageItems()))
         {
             args.AcceptedOperation(winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation::Copy);
-            args.DragUIOverride().Caption(L"PDF を開く");
+            args.DragUIOverride().Caption(L"PDF またはフォルダを開く");
         }
     }
 
@@ -262,26 +335,54 @@ namespace winrt::Utsushi::implementation
             co_return;
         }
 
-        const fs::path dropped{std::wstring{items.GetAt(0).Path()}};
-        if (dropped.extension() != L".pdf" && dropped.extension() != L".PDF")
+        // ファイルもフォルダもまとめて受け取る（ADR 009）。
+        std::vector<fs::path> dropped;
+        for (uint32_t i = 0; i < items.Size(); ++i)
         {
-            showMessage(L"開けません", L"PDF ファイルを指定してください。");
-            co_return;
+            dropped.emplace_back(std::wstring{items.GetAt(i).Path()});
         }
 
-        co_await loadDocumentAsync(dropped);
+        co_await setInputsAsync(std::move(dropped));
     }
 
-    winrt::Windows::Foundation::IAsyncAction MainWindow::loadDocumentAsync(fs::path path)
+    winrt::Windows::Foundation::IAsyncAction MainWindow::setInputsAsync(
+        std::vector<fs::path> rawInputs)
     {
         auto lifetime = get_strong();
         const auto dispatcher = DispatcherQueue();
 
-        // openPdf は内部で WinRT の非同期を .get() で待つので UI スレッドから呼べない（ADR 003）。
+        // 探索も openPdf も UI スレッドでは行わない（ADR 003）。
         co_await winrt::resume_background();
-        auto opened = utsushi::openPdf(path, L"");
+
+        const auto collected = utsushi::collectPdfFiles(rawInputs);
+
+        // プレビューには先頭の PDF を使う。開けないものは飛ばして次を試す。
+        utsushi::OpenResult opened{};
+        fs::path            representative;
+        for (const auto& candidate : collected.files)
+        {
+            opened = utsushi::openPdf(candidate, L"");
+            if (opened.error == utsushi::ErrorCode::None)
+            {
+                representative = candidate;
+                break;
+            }
+        }
 
         co_await ResumeForeground{dispatcher};
+
+        if (collected.tooMany)
+        {
+            showMessage(L"PDF が多すぎます",
+                        winrt::hstring{L"一度に扱えるのは " + std::to_wstring(collected.limit) +
+                                       L" 件までです。対象を絞ってください。"});
+            co_return;
+        }
+        if (collected.files.empty())
+        {
+            showMessage(L"開けません", L"PDF が見つかりませんでした。");
+            co_return;
+        }
 
         if (opened.error == utsushi::ErrorCode::PasswordRequired ||
             opened.error == utsushi::ErrorCode::WrongPassword)
@@ -299,7 +400,8 @@ namespace winrt::Utsushi::implementation
         }
 
         document_             = std::move(opened.document);
-        model_.inputPath      = std::move(path);
+        model_.inputs         = collected.files;
+        model_.inputPath      = std::move(representative);
         model_.pageCount      = document_.pageCount();
         model_.firstPageSize  = document_.pageSize(1u);
         model_.documentLoaded = true;
@@ -470,9 +572,10 @@ namespace winrt::Utsushi::implementation
 
     void MainWindow::refreshUi()
     {
-        InputPathText().Text(model_.documentLoaded
-                                 ? winrt::hstring{model_.inputPath.wstring()}
-                                 : winrt::hstring{L"未選択です。この画面に PDF をドラッグしても開けます。"});
+        InputPathText().Text(
+            model_.documentLoaded
+                ? winrt::hstring{model_.inputSummary()}
+                : winrt::hstring{L"未選択です。この画面に PDF やフォルダをドラッグしても開けます。"});
         OutputPathText().Text(model_.outputDirectory.empty()
                                   ? winrt::hstring{L"未選択です。既定では入力 PDF と同じフォルダになります。"}
                                   : winrt::hstring{model_.outputDirectory.wstring()});
@@ -486,6 +589,9 @@ namespace winrt::Utsushi::implementation
         DpiBox().IsEnabled(mode == utsushi::ScaleMode::Dpi);
         LongestEdgeBox().IsEnabled(mode == utsushi::ScaleMode::LongestEdge);
         ScaleBox().IsEnabled(mode == utsushi::ScaleMode::Scale);
+
+        // 一括処理では stem を使わない。全ファイルが同じ名前になってしまう（ADR 009）。
+        StemBox().IsEnabled(!model_.isBatch());
 
         // 画質は JPEG のときだけ、透過は PNG のときだけ触れるようにする（ADR 008）。
         const bool isJpeg = model_.render.format == utsushi::OutputFormat::Jpeg;
@@ -507,6 +613,7 @@ namespace winrt::Utsushi::implementation
         converting_ = converting;
 
         PickPdfButton().IsEnabled(!converting);
+        PickInputFolderButton().IsEnabled(!converting);
         PickFolderButton().IsEnabled(!converting);
         ConvertButton().IsEnabled(!converting && model_.canConvert());
         CancelButton().IsEnabled(converting);
@@ -531,6 +638,21 @@ namespace winrt::Utsushi::implementation
         ResultPanel().Visibility(Visibility::Collapsed);
         ConvertProgress().Value(0.0);
         ProgressText().Text(L"準備しています…");
+        announcer_.reset();
+
+        if (model_.isBatch())
+        {
+            co_await convertBatchAsync();
+        }
+        else
+        {
+            co_await convertSingleAsync();
+        }
+    }
+
+    winrt::Windows::Foundation::IAsyncAction MainWindow::convertSingleAsync()
+    {
+        auto lifetime = get_strong();
 
         const auto dispatcher = DispatcherQueue();
         const auto pages      = model_.resolvedPages();
@@ -545,7 +667,6 @@ namespace winrt::Utsushi::implementation
         naming.stem = model_.effectiveStem();
 
         // 進捗は描画スレッドから来るので、UI へは必ずディスパッチャ経由で渡す。
-        announcer_.reset();
         const auto started = std::chrono::steady_clock::now();
 
         const utsushi::ProgressCallback onProgress =
@@ -577,6 +698,56 @@ namespace winrt::Utsushi::implementation
         setConverting(false);
         ResultHeadlineText().Text(winrt::hstring{utsushi::formatResultHeadline(report)});
         FailureList().ItemsSource(toObservable(utsushi::formatFailureList(report)));
+        ResultPanel().Visibility(Visibility::Visible);
+        refreshUi();
+    }
+
+    // 複数 PDF の一括変換（ADR 009）。進捗はファイルとページの 2 段で見せる。
+    winrt::Windows::Foundation::IAsyncAction MainWindow::convertBatchAsync()
+    {
+        auto lifetime = get_strong();
+
+        const auto dispatcher = DispatcherQueue();
+        const auto files      = model_.inputs;
+        auto       options    = model_.render;
+        const auto overwrite  = model_.overwrite;
+        const auto outputDir  = model_.outputDirectory;
+        const auto pageSpec   = model_.pageSpec;
+        const auto naming     = model_.naming;   // stem は runBatch が各ファイル名で上書きする
+
+        // ワーカ数は自動にする（ADR 007）。
+        options.workers = 0u;
+
+        const auto started = std::chrono::steady_clock::now();
+
+        const utsushi::BatchProgressCallback onProgress =
+            [lifetime, dispatcher, started](utsushi::BatchProgress const& progress) {
+                const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                         std::chrono::steady_clock::now() - started)
+                                         .count();
+                dispatcher.TryEnqueue([lifetime, progress, elapsed] {
+                    lifetime->ConvertProgress().Value(utsushi::batchProgressPercent(progress));
+
+                    // 読み上げの間引きは 1 ファイル分の進捗で判断する（§4.7）。
+                    if (lifetime->announcer_.shouldAnnounce(progress.page,
+                                                            static_cast<std::uint64_t>(elapsed)))
+                    {
+                        lifetime->ProgressText().Text(
+                            winrt::hstring{utsushi::formatBatchProgressText(progress)});
+                    }
+                });
+            };
+
+        // ここから先は UI スレッドを離れる（§2.3-4）。ウィンドウは応答したままになる。
+        co_await winrt::resume_background();
+        auto report = utsushi::runBatch(files, L"", outputDir, options, naming, pageSpec,
+                                        overwrite, cancellation_.get_token(), onProgress);
+
+        co_await ResumeForeground{dispatcher};
+
+        setConverting(false);
+        ResultHeadlineText().Text(winrt::hstring{utsushi::formatBatchResultHeadline(report)});
+        FailureList().ItemsSource(toObservable(utsushi::formatBatchFailureList(report)));
         ResultPanel().Visibility(Visibility::Visible);
         refreshUi();
     }

@@ -337,3 +337,132 @@ TEST_CASE("ViewModel: PNG に戻すと例も .png に戻る", "[viewmodel][forma
 
     REQUIRE(model.fileNameExample() == L"例: p12_01.png 〜 p12_12.png");
 }
+
+// --- 一括処理（ADR 009）------------------------------------------------------
+
+namespace {
+
+utsushi::MainViewModel batchModel() {
+    auto model = loadedModel();
+    model.inputs = {L"C:/in/p12.pdf", L"C:/in/other.pdf", L"C:/in/third.pdf"};
+    return model;
+}
+
+} // namespace
+
+TEST_CASE("ViewModel: 入力が 1 件なら一括処理ではない", "[viewmodel][batch]") {
+    auto model = loadedModel();
+    model.inputs = {L"C:/in/p12.pdf"};
+
+    REQUIRE_FALSE(model.isBatch());
+    REQUIRE(model.inputSummary() == L"C:/in/p12.pdf");
+}
+
+TEST_CASE("ViewModel: 入力が 2 件以上なら一括処理", "[viewmodel][batch]") {
+    const auto model = batchModel();
+
+    REQUIRE(model.isBatch());
+    REQUIRE(model.inputSummary().find(L"3 個") != std::wstring::npos);
+    REQUIRE(model.inputSummary().find(L"p12.pdf") != std::wstring::npos);
+}
+
+TEST_CASE("ViewModel: 一括処理では stem の指定を使わない", "[viewmodel][batch]") {
+    auto model = batchModel();
+    model.naming.stem = L"doc";
+
+    REQUIRE(model.effectiveStem() == L"p12");   // 代表ファイルの名前
+}
+
+TEST_CASE("ViewModel: 一括処理の例にはファイルごとの名前になる旨が出る", "[viewmodel][batch]") {
+    const auto model = batchModel();
+
+    REQUIRE(model.fileNameExample().find(L"p12_01.png") != std::wstring::npos);
+    REQUIRE(model.fileNameExample().find(L"ファイルごと") != std::wstring::npos);
+}
+
+TEST_CASE("ViewModel: 一括処理でも出力先が無ければ変換できない", "[viewmodel][batch]") {
+    auto model = batchModel();
+    model.outputDirectory.clear();
+
+    REQUIRE_FALSE(model.canConvert());
+}
+
+TEST_CASE("ViewModel: 一括の進捗テキストはファイルとページの両方を出す", "[viewmodel][batch]") {
+    utsushi::BatchProgress progress{};
+    progress.fileIndex   = 2;
+    progress.fileCount   = 12;
+    progress.currentFile = L"C:/in/scan.pdf";
+    progress.page        = utsushi::RenderProgress{3u, 9u, 3u};
+
+    const auto text = utsushi::formatBatchProgressText(progress);
+
+    REQUIRE(text.find(L"2/12") != std::wstring::npos);
+    REQUIRE(text.find(L"scan.pdf") != std::wstring::npos);
+    REQUIRE(text.find(L"3 / 9") != std::wstring::npos);
+}
+
+TEST_CASE("ViewModel: 一括の進捗はファイルの進み具合を合わせる", "[viewmodel][batch]") {
+    utsushi::BatchProgress progress{};
+    progress.fileIndex = 1;
+    progress.fileCount = 2;
+    progress.page      = utsushi::RenderProgress{5u, 10u, 5u};
+
+    // 1 ファイル目の半分 = 全体の 25%
+    REQUIRE(utsushi::batchProgressPercent(progress) == 25.0);
+
+    progress.fileIndex = 2;
+    progress.page      = utsushi::RenderProgress{10u, 10u, 10u};
+    REQUIRE(utsushi::batchProgressPercent(progress) == 100.0);
+}
+
+TEST_CASE("ViewModel: 一括の進捗は 0 除算しない", "[viewmodel][batch]") {
+    REQUIRE(utsushi::batchProgressPercent(utsushi::BatchProgress{}) == 0.0);
+}
+
+TEST_CASE("ViewModel: 一括の結果見出しにファイル数とページ数が出る", "[viewmodel][batch]") {
+    utsushi::BatchReport report{};
+    report.files          = 3;
+    report.succeededFiles = 2;
+    report.failedFiles    = 1;
+    report.succeeded      = 20;
+    report.failed         = 1;
+
+    const auto text = utsushi::formatBatchResultHeadline(report);
+
+    REQUIRE(text.find(L"2") != std::wstring::npos);
+    REQUIRE(text.find(L"ファイル") != std::wstring::npos);
+    REQUIRE(text.find(L"ページ") != std::wstring::npos);
+}
+
+TEST_CASE("ViewModel: 一括の失敗一覧はファイルとページの両方を並べる", "[viewmodel][batch]") {
+    utsushi::BatchReport report{};
+
+    utsushi::BatchFileResult broken{};
+    broken.input     = L"C:/in/broken.pdf";
+    broken.openError = utsushi::ErrorCode::NotAPdf;
+
+    utsushi::BatchFileResult partial{};
+    partial.input = L"C:/in/partial.pdf";
+    partial.report.pages.push_back(
+        utsushi::PageResult{2u, {}, {0u, 0u}, utsushi::ErrorCode::DimensionTooLarge});
+    partial.report.pages.push_back(utsushi::PageResult{1u, {}, {10u, 10u}});
+
+    report.results.push_back(broken);
+    report.results.push_back(partial);
+
+    const auto lines = utsushi::formatBatchFailureList(report);
+
+    REQUIRE(lines.size() == 2u);
+    REQUIRE(lines[0].find(L"broken.pdf") != std::wstring::npos);
+    REQUIRE(lines[1].find(L"partial.pdf") != std::wstring::npos);
+    REQUIRE(lines[1].find(L"2") != std::wstring::npos);
+}
+
+TEST_CASE("ViewModel: 失敗が無ければ一括の一覧も空", "[viewmodel][batch]") {
+    utsushi::BatchReport report{};
+    utsushi::BatchFileResult good{};
+    good.report.pages.push_back(utsushi::PageResult{1u, {}, {10u, 10u}});
+    report.results.push_back(good);
+
+    REQUIRE(utsushi::formatBatchFailureList(report).empty());
+}

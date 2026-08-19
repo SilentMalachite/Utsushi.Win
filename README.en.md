@@ -1,6 +1,4 @@
-| `--format <format>` | `png` / `jpeg` (default `png`) |
-| `--quality <value>` | JPEG quality, 1-100 (default 90) |
-| `--transparent` | Render with a transparent background (PNG only) |# Utsushi
+# Utsushi
 
 A Windows desktop app that converts a multi-page PDF into one PNG (or JPEG) per page.
 
@@ -95,8 +93,8 @@ count, so a 9-page document gives `doc_1.png` and a 10-page document gives `doc_
 - Output PNG **dimensions** are identical on every machine, but the **pixel values** differ slightly
   depending on the display scale factor. Windows renders PDF pages at a size derived from the display
   scale, and the result is resampled to the requested dimensions.
-- PNG is the only output format.
-- One PDF at a time.
+- PNG and JPEG are the supported output formats. WebP has no encoder on Windows, so it is not offered.
+- Up to 1000 PDFs in one run.
 
 ## Building
 

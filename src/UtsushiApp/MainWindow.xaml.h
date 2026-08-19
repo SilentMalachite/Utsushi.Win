@@ -6,6 +6,7 @@
 #include <optional>
 #include <stop_token>
 
+#include "utsushi/Batch.h"
 #include "utsushi/PdfRenderer.h"
 #include "utsushi/Settings.h"
 #include "utsushi/ViewModel.h"
@@ -23,6 +24,10 @@ namespace winrt::Utsushi::implementation
 
         // --- XAML から呼ばれるハンドラ ---
         winrt::Windows::Foundation::IAsyncAction OnPickPdf(
+            winrt::Windows::Foundation::IInspectable const& sender,
+            winrt::Microsoft::UI::Xaml::RoutedEventArgs const& args);
+
+        winrt::Windows::Foundation::IAsyncAction OnPickInputFolder(
             winrt::Windows::Foundation::IInspectable const& sender,
             winrt::Microsoft::UI::Xaml::RoutedEventArgs const& args);
 
@@ -94,10 +99,22 @@ namespace winrt::Utsushi::implementation
         bool                   initialized_ = false;
 
         // Win32 のコモンアイテムダイアログを出す。取り消し時は std::nullopt（ADR 005）。
-        std::optional<std::filesystem::path> showOpenDialog(bool pickFolder);
+        // title は表示する見出し。空なら既定の文言を使う。
+        std::optional<std::filesystem::path> showOpenDialog(bool pickFolder,
+                                                            const wchar_t* title = nullptr);
 
-        // 指定した PDF を開いて画面へ反映する。失敗しても例外は投げない。
-        winrt::Windows::Foundation::IAsyncAction loadDocumentAsync(std::filesystem::path path);
+        // PDF を複数選ばせる。取り消し時は空（ADR 009）。
+        std::vector<std::filesystem::path> showOpenPdfDialog();
+
+        // ファイルとフォルダの並びを受け取り、PDF を集めて画面へ反映する（ADR 009）。
+        winrt::Windows::Foundation::IAsyncAction setInputsAsync(
+            std::vector<std::filesystem::path> rawInputs);
+
+        // 一括処理の変換。OnConvert から呼ぶ。
+        winrt::Windows::Foundation::IAsyncAction convertBatchAsync();
+
+        // PDF が 1 つのときの変換。
+        winrt::Windows::Foundation::IAsyncAction convertSingleAsync();
 
         // コントロールの値を model_ へ吸い上げる。
         void pullOptionsFromControls();
