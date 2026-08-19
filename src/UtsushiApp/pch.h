@@ -3,6 +3,8 @@
 #include <unknwn.h>
 #include <restrictederrorinfo.h>
 #include <hstring.h>
+#include <shobjidl_core.h>
+#include <microsoft.ui.xaml.window.h>
 
 // Storyboard::GetCurrentTime と衝突するマクロを外す。
 #undef GetCurrentTime
@@ -20,3 +22,6 @@
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.Navigation.h>
 #include <winrt/Microsoft.UI.Xaml.Shapes.h>
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Storage.h>
+#include <winrt/Windows.System.h>

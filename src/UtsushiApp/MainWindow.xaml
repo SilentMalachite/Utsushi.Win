@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  CLAUDE.md §4.7 の画面。
+  表示専用の TextBlock には AutomationProperties.Name を付けない。
+  付けるとナレーターがラベルを読み上げて本文が伝わらなくなるため、本文そのものを名前にする。
+  表示専用の TextBlock には AutomationProperties.Name を付けない。
+  付けるとナレーターがラベルを読み上げて本文が伝わらなくなるため、本文そのものを名前にする。単一ウィンドウ・単一ページ。上から下へ一直線に並べる。
+  色はハードコードせず ThemeResource だけを使う（ハイコントラスト対応）。
+  すべての入力コントロールに AutomationProperties.Name（日本語）を付ける。
+-->
 <Window
     x:Class="Utsushi.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -9,12 +18,264 @@
     mc:Ignorable="d"
     Title="Utsushi">
 
-    <!-- Phase 0 は空ウィンドウのみ。UI は Phase 3 で §4.7 に沿って実装する。 -->
-    <Grid>
-        <TextBlock
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            Style="{ThemeResource BodyTextBlockStyle}"
-            Text="Utsushi（Phase 0 雛形）" />
+    <Grid
+        x:Name="RootGrid"
+        AllowDrop="True"
+        DragOver="OnDragOver"
+        Drop="OnDrop"
+        Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+        <ScrollViewer Padding="24" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="20" MaxWidth="760" HorizontalAlignment="Left">
+
+                <!-- 1. 入力 -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="1. 入力 PDF" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button
+                            x:Name="PickPdfButton"
+                            Content="PDF を選択"
+                            Click="OnPickPdf"
+                            AutomationProperties.Name="PDF を選択" />
+                        <TextBlock
+                            x:Name="InputPathText"
+                            VerticalAlignment="Center"
+                            TextWrapping="Wrap"
+                            Text="未選択です。この画面に PDF をドラッグしても開けます。" />
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="DocumentSummaryText"
+                        TextWrapping="Wrap"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="PDF が選択されていません。" />
+                </StackPanel>
+
+                <!-- 2. 出力先 -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="2. 出力先フォルダ" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button
+                            x:Name="PickFolderButton"
+                            Content="フォルダを選択"
+                            Click="OnPickOutputFolder"
+                            AutomationProperties.Name="出力先フォルダを選択" />
+                        <TextBlock
+                            x:Name="OutputPathText"
+                            VerticalAlignment="Center"
+                            TextWrapping="Wrap"
+                            Text="未選択です。既定では入力 PDF と同じフォルダになります。" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 3. 解像度 -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="3. 解像度" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <RadioButtons
+                        x:Name="ScaleModeRadios"
+                        SelectedIndex="0"
+                        SelectionChanged="OnScaleModeChanged"
+                        AutomationProperties.Name="解像度の指定方法">
+                        <RadioButton Content="DPI で指定" AutomationProperties.Name="DPI で指定" />
+                        <RadioButton Content="長辺のピクセル数で指定" AutomationProperties.Name="長辺のピクセル数で指定" />
+                        <RadioButton Content="倍率で指定" AutomationProperties.Name="倍率で指定" />
+                    </RadioButtons>
+
+                    <Grid ColumnSpacing="12" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <NumberBox
+                            x:Name="DpiBox"
+                            Grid.Column="0"
+                            Header="DPI"
+                            Value="150"
+                            Minimum="1"
+                            Maximum="9600"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="OnRenderOptionChanged"
+                            AutomationProperties.Name="DPI の値" />
+                        <NumberBox
+                            x:Name="LongestEdgeBox"
+                            Grid.Column="1"
+                            Header="長辺 (px)"
+                            Value="2000"
+                            Minimum="1"
+                            Maximum="20000"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="OnRenderOptionChanged"
+                            AutomationProperties.Name="長辺のピクセル数" />
+                        <NumberBox
+                            x:Name="ScaleBox"
+                            Grid.Column="2"
+                            Header="倍率"
+                            Value="1"
+                            Minimum="0.001"
+                            Maximum="100"
+                            SmallChange="0.1"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="OnRenderOptionChanged"
+                            AutomationProperties.Name="倍率" />
+                    </Grid>
+
+                    <CheckBox
+                        x:Name="TransparentCheck"
+                        Content="背景を透過にする"
+                        Checked="OnToggleChanged"
+                        Unchecked="OnToggleChanged"
+                        AutomationProperties.Name="背景を透過にする" />
+
+                    <TextBlock
+                        x:Name="OutputSizeText"
+                        TextWrapping="Wrap"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+
+                <!-- 4. ページ範囲 -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="4. ページ範囲" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <TextBox
+                        x:Name="PageRangeBox"
+                        PlaceholderText="空欄なら全ページ。例: 1-3,7"
+                        TextChanged="OnPageRangeChanged"
+                        MaxWidth="360"
+                        HorizontalAlignment="Left"
+                        AutomationProperties.Name="ページ範囲" />
+                    <StackPanel
+                        x:Name="PageRangeErrorPanel"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        Visibility="Collapsed">
+                        <!-- 色だけで伝えないよう、アイコンとテキストを併用する。 -->
+                        <FontIcon
+                            Glyph="&#xE783;"
+                            FontSize="16"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                        <TextBlock
+                            x:Name="PageRangeErrorText"
+                            TextWrapping="Wrap"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 5. ファイル名 -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="5. ファイル名" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="StemBox"
+                            Grid.Column="0"
+                            Header="先頭部分"
+                            PlaceholderText="空欄なら入力ファイル名"
+                            TextChanged="OnNamingChanged"
+                            AutomationProperties.Name="出力ファイル名の先頭部分" />
+                        <NumberBox
+                            x:Name="DigitsBox"
+                            Grid.Column="1"
+                            Header="桁数"
+                            Value="0"
+                            Minimum="0"
+                            Maximum="10"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="OnNamingNumberChanged"
+                            AutomationProperties.Name="連番の最小桁数" />
+                        <NumberBox
+                            x:Name="StartIndexBox"
+                            Grid.Column="2"
+                            Header="開始番号"
+                            Value="1"
+                            Minimum="0"
+                            Maximum="1000000"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="OnNamingNumberChanged"
+                            AutomationProperties.Name="連番の開始番号" />
+                        <ComboBox
+                            x:Name="OverwriteCombo"
+                            Grid.Column="3"
+                            Header="同名ファイル"
+                            SelectedIndex="0"
+                            SelectionChanged="OnOverwriteChanged"
+                            AutomationProperties.Name="同名ファイルがあったときの動作">
+                            <ComboBoxItem Content="スキップ" />
+                            <ComboBoxItem Content="上書き" />
+                            <ComboBoxItem Content="連番で退避" />
+                        </ComboBox>
+                    </Grid>
+                    <TextBlock
+                        x:Name="FileNameExampleText"
+                        TextWrapping="Wrap"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+
+                <!-- 6. 実行 -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="6. 実行" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button
+                            x:Name="ConvertButton"
+                            Content="変換"
+                            Style="{ThemeResource AccentButtonStyle}"
+                            IsEnabled="False"
+                            Click="OnConvert"
+                            AutomationProperties.Name="変換を開始" />
+                        <Button
+                            x:Name="CancelButton"
+                            Content="キャンセル"
+                            IsEnabled="False"
+                            Click="OnCancel"
+                            AutomationProperties.Name="変換をキャンセル" />
+                    </StackPanel>
+                    <ProgressBar
+                        x:Name="ConvertProgress"
+                        Minimum="0"
+                        Maximum="100"
+                        Value="0"
+                        Visibility="Collapsed"
+                        AutomationProperties.Name="変換の進捗" />
+                    <TextBlock
+                        x:Name="ProgressText"
+                        Visibility="Collapsed"
+                        AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+
+                <!-- 7. 結果 -->
+                <StackPanel x:Name="ResultPanel" Spacing="8" Visibility="Collapsed">
+                    <TextBlock Text="7. 結果" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <TextBlock
+                        x:Name="ResultHeadlineText"
+                        TextWrapping="Wrap"
+                        AutomationProperties.LiveSetting="Polite" />
+                    <ItemsControl
+                        x:Name="FailureList"
+                        AutomationProperties.Name="失敗したページの一覧">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                                    <FontIcon
+                                        Glyph="&#xE783;"
+                                        FontSize="14"
+                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button
+                        x:Name="OpenOutputButton"
+                        Content="出力フォルダを開く"
+                        Click="OnOpenOutputFolder"
+                        HorizontalAlignment="Left"
+                        AutomationProperties.Name="出力フォルダを開く" />
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Window>
