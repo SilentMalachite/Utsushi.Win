@@ -7,7 +7,7 @@
 namespace utsushi {
 
 // ワーカ数を決める。順に次の 4 つで抑える（ADR 007 の決定 2）。
-//   1. requested == 0 なら min(4, hardwareConcurrency)
+//   1. requested == 0 なら min(2, hardwareConcurrency)
 //   2. ページ数を超えない
 //   3. workers * largestPageBytes <= maxPixelBytes になるまで減らす
 //   4. 最低 1

@@ -5,9 +5,10 @@
 namespace utsushi {
 namespace {
 
-// 自動のときの上限。実測の利得に対して PdfDocument を開くコストが線形に増えるので
-// ここで頭打ちにする（ADR 007）。明示指定はこの値を超えてよい。
-constexpr std::uint32_t automaticLimit = 4u;
+// 自動のときの上限。実測では 2 本で頭打ちになり、3 本以上はむしろ僅かに遅くなる（ADR 007）。
+// Windows.Data.Pdf のラスタライズがプロセス内で直列化されているためと見られる。
+// 明示指定（--workers N）はこの値を超えてよい。
+constexpr std::uint32_t automaticLimit = 2u;
 
 } // namespace
 

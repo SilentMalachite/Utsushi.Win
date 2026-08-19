@@ -29,7 +29,7 @@ struct RenderOptions {
     OutputFormat  format      = OutputFormat::Png;
     std::uint32_t jpegQuality = 90;
 
-    // 並列描画のワーカ数（ADR 007）。0 = 自動（min(4, ハードウェア並列数)）。
+    // 並列描画のワーカ数（ADR 007）。0 = 自動（min(2, ハードウェア並列数)）。
     // コア API の既定は 1（直列）。自動を既定にするのは CLI と GUI の側。
     std::uint32_t workers = 1;
 };
