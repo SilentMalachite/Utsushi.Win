@@ -105,6 +105,7 @@ NuGet と vcpkg への依存追加は事前承認制です。現在許可され�
 ## バグを報告する
 
 [Issue](https://github.com/SilentMalachite/Utsushi.Win/issues) からお願いします。
+使い方の質問も Issue で受け付けています（Discussions は使っていません）。
 変換がうまくいかない場合は、CLI の `--json` の出力があると原因が絞りやすくなります。
 
 ```powershell

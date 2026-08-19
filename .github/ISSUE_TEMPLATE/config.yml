@@ -3,6 +3,3 @@ contact_links:
   - name: 脆弱性の報告
     url: https://github.com/SilentMalachite/Utsushi.Win/security/advisories/new
     about: セキュリティ上の問題は公開の Issue ではなく、こちらから非公開で報告してください。
-  - name: 使い方の質問・相談
-    url: https://github.com/SilentMalachite/Utsushi.Win/discussions
-    about: 不具合かどうか分からないことや、使い方の相談はこちらへ。
