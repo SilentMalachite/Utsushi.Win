@@ -56,7 +56,7 @@
 
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(UtsushiRoot)src\UtsushiCore\include;$(VcpkgInstalledDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(UtsushiRoot)src\UtsushiCore\include;$(UtsushiRoot)src\UtsushiCli;$(VcpkgInstalledDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -70,6 +70,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- CLI の引数解析は純粋関数なので、UtsushiCli の実装をそのままコンパイルして試験する（§5.2）。 -->
+    <ClCompile Include="$(UtsushiRoot)src\UtsushiCli\CommandLine.cpp" />
+    <ClCompile Include="$(UtsushiRoot)src\UtsushiCli\Report.cpp" />
+    <ClCompile Include="CommandLineTests.cpp" />
+    <ClCompile Include="ReportTests.cpp" />
     <ClCompile Include="ErrorsTests.cpp" />
     <ClCompile Include="ExpectedTests.cpp" />
     <ClCompile Include="GeometryTests.cpp" />

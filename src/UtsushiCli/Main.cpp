@@ -1,38 +1,124 @@
 //
 // utsushi-cli のエントリポイント（CLAUDE.md §4.6）。
-// Phase 0 では雛形のみ。引数解析・変換処理は Phase 2 で純粋関数として実装する。
+// 引数解析と結果整形は CommandLine.cpp / Report.cpp の純粋関数に切り出してある。
+// ここに残るのは I/O とプロセス制御だけ（§6.1 の「副作用の局在」）。
 //
-#include <Windows.h>
+#include <windows.h>
+
+#include <winrt/base.h>
 
 #include <cstdio>
-#include <string_view>
+#include <stop_token>
+#include <string>
+#include <vector>
 
+#include "CommandLine.h"
+#include "Report.h"
+#include "utsushi/Errors.h"
+#include "utsushi/PageRange.h"
+#include "utsushi/PdfRenderer.h"
 #include "utsushi/Version.h"
 
 namespace {
 
-// 終了コードは CLAUDE.md §4.6 に従う。
-// 0 = 全成功 / 1 = 一部失敗 / 2 = 開始前エラー / 130 = キャンセル。
-constexpr int exitSuccess     = 0;
-constexpr int exitStartupFail = 2;
+using namespace utsushi;
+using namespace utsushi::cli;
 
-void printUsage() {
-    // 標準出力は UTF-8。/utf-8 でコンパイルしているので narrow リテラルは UTF-8 バイト列。
-    std::fputs(
-        "utsushi-cli — 複数ページ PDF を PNG に変換する\n"
-        "\n"
-        "使い方:\n"
-        "  utsushi-cli <input.pdf> -o <outdir> [options]\n"
-        "\n"
-        "現在は雛形のみです。変換機能は Phase 2 で実装されます。\n"
-        "\n"
-        "  --version   バージョンを表示する\n"
-        "  --help      このヘルプを表示する\n",
-        stdout);
+// Ctrl+C ハンドラは別スレッドから呼ばれるので、ここだけはグローバルな可変状態を持つ。
+std::stop_source g_cancellation;
+
+BOOL WINAPI consoleCtrlHandler(DWORD type) {
+    if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT || type == CTRL_CLOSE_EVENT) {
+        g_cancellation.request_stop();
+        return TRUE;   // 既定の即時終了を止めて、後始末をさせる。
+    }
+    return FALSE;
 }
 
-void printVersion() {
-    std::printf("utsushi-cli %ls\n", utsushi::versionString());
+// リダイレクト時の stdout は全バッファリングになる。WinRT の初期化後は終了時の
+// フラッシュに頼れないことが実測で分かったので、書くたびに明示的に流す。
+// 進捗表示のキャリッジリターンも即座に出したいので、どのみち都度フラッシュが要る。
+void writeOut(const std::wstring& text) {
+    std::fputs(toUtf8(text).c_str(), stdout);
+    std::fflush(stdout);
+}
+
+void writeErr(const std::wstring& text) {
+    std::fputs(toUtf8(text).c_str(), stderr);
+    std::fflush(stderr);
+}
+
+int startupError(const std::wstring& message) {
+    writeErr(L"エラー: " + message + L"\n");
+    return exitStartupError;
+}
+
+// 入力と同じフォルダへ同じ stem で書き出すと、入力 PDF と紛らわしい（§4.5）。
+void warnIfOutputCollides(const CliOptions& options) {
+    std::error_code ec;
+    const auto inputDir = std::filesystem::absolute(options.input, ec).parent_path();
+    const auto outDir   = std::filesystem::absolute(options.outputDir, ec);
+    if (ec || inputDir != outDir) {
+        return;
+    }
+    if (options.naming.stem == options.input.stem().wstring()) {
+        writeErr(L"警告: 入力 PDF と同じフォルダに同じ名前で出力します。\n");
+    }
+}
+
+std::vector<std::uint32_t> resolvePages(const CliOptions& options, std::uint32_t pageCount,
+                                        bool& ok) {
+    const auto parsed = parsePageRange(options.pageSpec, pageCount);
+    if (!parsed.hasValue()) {
+        ok = false;
+        return {};
+    }
+    ok = true;
+    return parsed.value();
+}
+
+void reportProgress(const RenderProgress& progress) {
+    // 進捗は標準エラーへ。標準出力は --json のために汚さない。
+    writeErr(L"\r" + std::to_wstring(progress.completed) + L" / " +
+             std::to_wstring(progress.total) + L" ページ");
+}
+
+int run(const CliOptions& optionsIn) {
+    CliOptions options = optionsIn;
+
+    // stem が空なら入力ファイルの stem を使う（§4.2）。
+    if (options.naming.stem.empty()) {
+        options.naming.stem = options.input.stem().wstring();
+    }
+    warnIfOutputCollides(options);
+
+    const auto opened = openPdf(options.input, options.password);
+    if (opened.error != ErrorCode::None) {
+        return startupError(messageFor(opened.error));
+    }
+
+    bool pagesOk = false;
+    const auto pages = resolvePages(options, opened.document.pageCount(), pagesOk);
+    if (!pagesOk) {
+        return startupError(messageFor(ErrorCode::PageOutOfRange));
+    }
+
+    ::SetConsoleCtrlHandler(consoleCtrlHandler, TRUE);
+
+    const ProgressCallback onProgress = options.json ? ProgressCallback{} : reportProgress;
+    const auto report = renderPages(opened.document, pages, options.outputDir, options.render,
+                                    options.naming, options.overwrite,
+                                    g_cancellation.get_token(), onProgress);
+
+    if (!options.json) {
+        writeErr(L"\n");
+        writeOut(formatSummary(report));
+    } else {
+        std::fputs(formatJson(report).c_str(), stdout);
+        std::fflush(stdout);
+    }
+
+    return exitCodeFor(report);
 }
 
 } // namespace
@@ -41,22 +127,28 @@ int wmain(int argc, wchar_t** argv) {
     // 日本語メッセージが化けないように標準出力を UTF-8 に固定する（§4.6）。
     ::SetConsoleOutputCP(CP_UTF8);
 
-    if (argc >= 2) {
-        const std::wstring_view first{argv[1]};
-
-        if (first == L"--version") {
-            printVersion();
-            return exitSuccess;
-        }
-        if (first == L"--help" || first == L"-h") {
-            printUsage();
-            return exitSuccess;
-        }
-
-        std::fputs("エラー: 変換機能はまだ実装されていません（Phase 2 で実装予定）。\n", stderr);
-        return exitStartupFail;
+    std::vector<std::wstring> args;
+    args.reserve(static_cast<std::size_t>(argc > 1 ? argc - 1 : 0));
+    for (int i = 1; i < argc; ++i) {
+        args.emplace_back(argv[i]);
     }
 
-    printUsage();
-    return exitSuccess;
+    const auto parsed = parseCommandLine(args);
+    if (!parsed.ok) {
+        writeErr(L"エラー: " + parsed.errorMessage + L"\n\n");
+        writeErr(usageText());
+        return exitStartupError;
+    }
+    if (parsed.options.help) {
+        writeOut(usageText());
+        return exitAllSucceeded;
+    }
+    if (parsed.options.version) {
+        writeOut(std::wstring{L"utsushi-cli "} + versionString() + L"\n");
+        return exitAllSucceeded;
+    }
+
+    // 描画は MTA から行う（§2.3-4）。
+    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    return run(parsed.options);
 }

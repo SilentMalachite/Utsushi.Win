@@ -47,6 +47,7 @@
     <ClInclude Include="include\utsushi\Geometry.h" />
     <ClInclude Include="include\utsushi\Naming.h" />
     <ClInclude Include="include\utsushi\PdfRenderer.h" />
+    <ClInclude Include="src\winrt\Internal.h" />
     <ClInclude Include="include\utsushi\PageRange.h" />
     <ClInclude Include="include\utsushi\Types.h" />
     <ClInclude Include="include\utsushi\Version.h" />
@@ -57,7 +58,9 @@
     <ClCompile Include="src\Geometry.cpp" />
     <ClCompile Include="src\Naming.cpp" />
     <ClCompile Include="src\PageRange.cpp" />
-    <ClCompile Include="src\PdfRenderer.cpp" />
+    <ClCompile Include="src\winrt\PdfDocument.cpp" />
+    <ClCompile Include="src\winrt\PdfRenderer.cpp" />
+    <ClCompile Include="src\winrt\Support.cpp" />
     <ClCompile Include="src\Version.cpp" />
   </ItemGroup>
 

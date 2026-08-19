@@ -49,7 +49,14 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
+    <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="Report.h" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClCompile Include="CommandLine.cpp" />
     <ClCompile Include="Main.cpp" />
+    <ClCompile Include="Report.cpp" />
   </ItemGroup>
 
   <ItemGroup>

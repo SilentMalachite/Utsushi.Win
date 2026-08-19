@@ -8,7 +8,7 @@
     cl /showIncludes の出力を検査して winrt / Windows SDK の um ヘッダが 1 つも
     含まれていないことを確かめる。
 
-    PdfRenderer.cpp は WinRT に触れてよい唯一の翻訳単位なので検査対象から外す。
+    src\winrt 配下は WinRT に触れてよい唯一の場所なので検査対象から外す。
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-CoreIsWinRTFree.ps1
@@ -31,9 +31,8 @@ if (-not (Test-Path $vcvars)) {
     throw "vcvars64.bat が見つかりません: $vcvars"
 }
 
-# PdfRenderer.cpp だけは WinRT に触れてよい（§4.4）。
+# src\winrt 配下だけが WinRT に触れてよい（§4.4 / ADR 003）。それ以外を検査する。
 $sources = Get-ChildItem (Join-Path $coreRoot 'src') -Filter '*.cpp' |
-    Where-Object { $_.Name -ne 'PdfRenderer.cpp' } |
     ForEach-Object { "src\$($_.Name)" }
 
 if (-not $sources) {
