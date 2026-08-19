@@ -192,7 +192,7 @@
                             Header="開始番号"
                             Value="1"
                             Minimum="0"
-                            Maximum="1000000"
+                            Maximum="999999"
                             SpinButtonPlacementMode="Compact"
                             ValueChanged="OnNamingNumberChanged"
                             AutomationProperties.Name="連番の開始番号" />

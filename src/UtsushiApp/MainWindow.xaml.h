@@ -7,6 +7,7 @@
 #include <stop_token>
 
 #include "utsushi/PdfRenderer.h"
+#include "utsushi/Settings.h"
 #include "utsushi/ViewModel.h"
 
 namespace winrt::Utsushi::implementation
@@ -73,11 +74,15 @@ namespace winrt::Utsushi::implementation
             winrt::Windows::Foundation::IInspectable const& sender,
             winrt::Microsoft::UI::Xaml::RoutedEventArgs const& args);
 
+        void OnClosed(winrt::Windows::Foundation::IInspectable const& sender,
+                      winrt::Microsoft::UI::Xaml::WindowEventArgs const& args);
+
     private:
         // 画面の状態はすべてここに集約する。
         utsushi::MainViewModel model_;
         utsushi::PdfDocument   document_;
         std::stop_source       cancellation_;
+        utsushi::ProgressAnnouncer announcer_;
         bool                   converting_ = false;
 
         // XAML の読み込み中は SelectedIndex などの初期値設定でも変更イベントが飛ぶ。
@@ -95,6 +100,14 @@ namespace winrt::Utsushi::implementation
 
         // model_ の内容を画面へ反映する。UI スレッドから呼ぶこと。
         void refreshUi();
+
+        // 設定の読み書き（ADR 006）。
+        void applySettings(utsushi::Settings const& settings);
+        utsushi::Settings currentSettings() const;
+        void saveCurrentSettings() const;
+
+        // OS の「アニメーションを減らす」設定に従う（§4.7）。
+        void applyAnimationPreference();
 
         void setConverting(bool converting);
         void showMessage(winrt::hstring const& title, winrt::hstring const& body);

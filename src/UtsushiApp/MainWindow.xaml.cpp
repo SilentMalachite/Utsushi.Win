@@ -4,7 +4,9 @@
 #include "MainWindow.g.cpp"
 #endif
 
+#include <chrono>
 #include <coroutine>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -115,10 +117,101 @@ namespace winrt::Utsushi::implementation
     {
         InitializeComponent();
 
+        applySettings(utsushi::loadSettings(utsushi::defaultSettingsPath()));
+        applyAnimationPreference();
+        Closed({this, &MainWindow::OnClosed});
+
         // ここから先はコントロールが揃っているので、変更ハンドラを動かしてよい。
         initialized_ = true;
         pullOptionsFromControls();
         refreshUi();
+    }
+
+    void MainWindow::OnClosed(winrt::Windows::Foundation::IInspectable const&,
+                              WindowEventArgs const&)
+    {
+        saveCurrentSettings();
+    }
+
+    void MainWindow::applySettings(utsushi::Settings const& settings)
+    {
+        using utsushi::OverwritePolicy;
+        using utsushi::ScaleMode;
+
+        model_.outputDirectory = settings.outputDirectory;
+        model_.render.dpi                   = settings.dpi;
+        model_.render.longestEdgePx         = settings.longestEdgePx;
+        model_.render.scale                 = settings.scale;
+        model_.render.transparentBackground = settings.transparentBackground;
+        model_.render.mode                  = settings.mode;
+        model_.naming.separator             = settings.separator;
+        model_.naming.minDigits             = settings.minDigits;
+        model_.naming.startIndex            = settings.startIndex;
+        model_.overwrite                    = settings.overwrite;
+
+        // コントロールにも反映する。initialized_ が false の間なので変更イベントは無視される。
+        switch (settings.mode)
+        {
+        case ScaleMode::LongestEdge: ScaleModeRadios().SelectedIndex(1); break;
+        case ScaleMode::Scale:       ScaleModeRadios().SelectedIndex(2); break;
+        case ScaleMode::Dpi:
+        default:                     ScaleModeRadios().SelectedIndex(0); break;
+        }
+        DpiBox().Value(settings.dpi);
+        LongestEdgeBox().Value(static_cast<double>(settings.longestEdgePx));
+        ScaleBox().Value(settings.scale);
+        TransparentCheck().IsChecked(settings.transparentBackground);
+        DigitsBox().Value(static_cast<double>(settings.minDigits));
+        StartIndexBox().Value(static_cast<double>(settings.startIndex));
+
+        switch (settings.overwrite)
+        {
+        case OverwritePolicy::Replace: OverwriteCombo().SelectedIndex(1); break;
+        case OverwritePolicy::Rename:  OverwriteCombo().SelectedIndex(2); break;
+        case OverwritePolicy::Skip:
+        default:                       OverwriteCombo().SelectedIndex(0); break;
+        }
+    }
+
+    utsushi::Settings MainWindow::currentSettings() const
+    {
+        utsushi::Settings settings{};
+        settings.outputDirectory       = model_.outputDirectory.wstring();
+        settings.mode                  = model_.render.mode;
+        settings.dpi                   = model_.render.dpi;
+        settings.longestEdgePx         = model_.render.longestEdgePx;
+        settings.scale                 = model_.render.scale;
+        settings.transparentBackground = model_.render.transparentBackground;
+        settings.separator             = model_.naming.separator;
+        settings.minDigits             = model_.naming.minDigits;
+        settings.startIndex            = model_.naming.startIndex;
+        settings.overwrite             = model_.overwrite;
+        return settings;
+    }
+
+    void MainWindow::saveCurrentSettings() const
+    {
+        // 保存に失敗しても利用者の操作を妨げない（次回は既定値で起動するだけ）。
+        utsushi::saveSettings(currentSettings(), utsushi::defaultSettingsPath());
+    }
+
+    void MainWindow::applyAnimationPreference()
+    {
+        // OS の「アニメーションを減らす」が有効なら遷移アニメーションを外す（§4.7）。
+        try
+        {
+            const winrt::Windows::UI::ViewManagement::UISettings settings;
+            if (!settings.AnimationsEnabled())
+            {
+                RootGrid().Transitions(nullptr);
+                ResultPanel().Transitions(nullptr);
+                FailureList().Transitions(nullptr);
+            }
+        }
+        catch (winrt::hresult_error const&)
+        {
+            // 設定を読めない環境ではアニメーションはそのままにする。
+        }
     }
 
     // --- 入力 -----------------------------------------------------------------
@@ -184,10 +277,13 @@ namespace winrt::Utsushi::implementation
 
         co_await ResumeForeground{dispatcher};
 
-        if (opened.error == utsushi::ErrorCode::PasswordRequired)
+        if (opened.error == utsushi::ErrorCode::PasswordRequired ||
+            opened.error == utsushi::ErrorCode::WrongPassword)
         {
-            // パスワード入力は Phase 4 でダイアログにする。今は理由を伝えるだけ。
-            showMessage(L"パスワードが必要です", winrt::hstring{utsushi::messageFor(opened.error)});
+            // ADR 006: GUI ではパスワード付き PDF を扱わない。理由と結果の両方を伝える。
+            showMessage(L"パスワード付き PDF は変換できません",
+                        L"この PDF はパスワードで保護されているため、Utsushi では変換できません。"
+                        L"保護を解除した PDF をご用意ください。");
             co_return;
         }
         if (opened.error != utsushi::ErrorCode::None)
@@ -416,12 +512,25 @@ namespace winrt::Utsushi::implementation
         naming.stem = model_.effectiveStem();
 
         // 進捗は描画スレッドから来るので、UI へは必ずディスパッチャ経由で渡す。
+        announcer_.reset();
+        const auto started = std::chrono::steady_clock::now();
+
         const utsushi::ProgressCallback onProgress =
-            [lifetime, dispatcher](utsushi::RenderProgress const& progress) {
-                dispatcher.TryEnqueue([lifetime, progress] {
+            [lifetime, dispatcher, started](utsushi::RenderProgress const& progress) {
+                const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                         std::chrono::steady_clock::now() - started)
+                                         .count();
+                dispatcher.TryEnqueue([lifetime, progress, elapsed] {
                     lifetime->ConvertProgress().Value(utsushi::progressPercent(progress));
-                    lifetime->ProgressText().Text(
-                        winrt::hstring{utsushi::formatProgressText(progress)});
+
+                    // ProgressText は LiveSetting=Polite なので、書き換えるたびに読み上げられる。
+                    // 1 ページごとに読み上げないよう間引く（§4.7）。
+                    if (lifetime->announcer_.shouldAnnounce(progress,
+                                                            static_cast<std::uint64_t>(elapsed)))
+                    {
+                        lifetime->ProgressText().Text(
+                            winrt::hstring{utsushi::formatProgressText(progress)});
+                    }
                 });
             };
 
