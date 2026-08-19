@@ -7,6 +7,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      update_release_notes:
+        description: 既存の Release の本文を、いまの CHANGELOG.md から作り直す
+        type: boolean
+        default: false
+      tag:
+        description: 対象のタグ（空なら最新のリリース）
+        type: string
+        default: ''
 
 jobs:
   build:
@@ -71,11 +80,13 @@ jobs:
             build/obj/**/*.tlog
           if-no-files-found: ignore
 
-  # v から始まるタグを押したときだけ、ビルド済みの ZIP を付けて Release を作る。
+  # v から始まるタグを押したとき、ビルド済みの ZIP を付けて Release を作る。
+  # 手動実行で update_release_notes を立てると、既存の Release の本文だけを
+  # いまの CHANGELOG.md から作り直す（本文を後から直したいとき用）。
   # gh はランナーに同梱されているので、追加の action には依存しない。
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.update_release_notes
     runs-on: windows-latest
     permissions:
       contents: write
@@ -90,27 +101,51 @@ jobs:
           name: Utsushi-win-x64
           path: dist
 
-      # CHANGELOG のうち、このタグに対応する節だけを取り出してリリース本文にする。
-      - name: リリース本文を用意する
-        shell: pwsh
-        run: |
-          $version = "${{ github.ref_name }}" -replace '^v', ''
-          $lines   = Get-Content CHANGELOG.md -Encoding utf8
-          $start   = ($lines | Select-String -Pattern ("^## \[" + [regex]::Escape($version) + "\]") | Select-Object -First 1).LineNumber
-          if (-not $start) { throw "CHANGELOG.md に $version の節がありません。" }
-          $rest    = $lines[$start..($lines.Count - 1)]
-          $end     = ($rest | Select-String -Pattern '^## \[' | Select-Object -First 1).LineNumber
-          $body    = if ($end -gt 1) { $rest[0..($end - 2)] } else { $rest }
-          $body | Set-Content release-notes.md -Encoding utf8
-          Get-Content release-notes.md
-
-      - name: リリースを作る
+      # CHANGELOG のうち対象の版の節だけを取り出して本文にし、Release を作るか本文を差し替える。
+      - name: Release を作る（既にあれば本文を差し替える）
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $zip = Get-ChildItem dist\*.zip | Select-Object -First 1
-          if (-not $zip) { throw "配布用 ZIP が見つかりません。" }
-          gh release create "${{ github.ref_name }}" $zip.FullName `
-             --title "Utsushi ${{ github.ref_name }}" `
-             --notes-file release-notes.md
+          # 対象のタグ。手動実行で空なら最新のリリースを対象にする。
+          $tag = "${{ inputs.tag }}"
+          if (-not $tag) {
+            if ("${{ github.ref_type }}" -eq 'tag') {
+              $tag = "${{ github.ref_name }}"
+            } else {
+              $tag = gh release list --limit 1 --json tagName --jq '.[0].tagName'
+            }
+          }
+          if (-not $tag) { throw '対象のタグが決まりません。' }
+          Write-Host "対象のタグ: $tag"
+
+          # CHANGELOG から該当する節を切り出す（見出し行そのものは含めない）。
+          $version = $tag -replace '^v', ''
+          $lines   = Get-Content CHANGELOG.md -Encoding utf8
+          $start   = ($lines | Select-String -Pattern ("^## \[" + [regex]::Escape($version) + "\]") | Select-Object -First 1).LineNumber
+          if (-not $start) { throw "CHANGELOG.md に $version の節がありません。" }
+          $rest = $lines[$start..($lines.Count - 1)]
+          $end  = ($rest | Select-String -Pattern '^## \[' | Select-Object -First 1).LineNumber
+          $body = if ($end -gt 1) { $rest[0..($end - 2)] } else { $rest }
+
+          # 最後の節では脚注のリンク定義まで拾ってしまうので、末尾から落とす。前後の空行も削る。
+          while ($body.Count -gt 1 -and ($body[-1] -match '^\[[^\]]+\]:\s' -or $body[-1].Trim() -eq '')) {
+            $body = $body[0..($body.Count - 2)]
+          }
+          while ($body.Count -gt 1 -and $body[0].Trim() -eq '') {
+            $body = $body[1..($body.Count - 1)]
+          }
+          $body | Set-Content release-notes.md -Encoding utf8
+          Get-Content release-notes.md
+
+          # 既にあるかどうかで作るか直すかを分ける。何度走らせても同じ結果になるようにする。
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host '既存の Release の本文を差し替えます。'
+            gh release edit $tag --notes-file release-notes.md
+          } else {
+            $zip = Get-ChildItem dist\*.zip | Select-Object -First 1
+            if (-not $zip) { throw '配布用 ZIP が見つかりません。' }
+            Write-Host "Release を作ります: $($zip.Name)"
+            gh release create $tag $zip.FullName --title "Utsushi $tag" --notes-file release-notes.md
+          }
