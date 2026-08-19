@@ -90,8 +90,8 @@ utsushi-cli doc.pdf -o out --pages 2,5 --json
 utsushi-cli C:\scans -o out --format jpeg --quality 85
 ```
 
-For a single PDF, `--json` prints exactly what v0.1.0 printed. For two or more it prints the
-batch shape instead, with `files` and `results`.
+For a single PDF, `--json` prints one file's worth of results (the shape with `pages`).
+For two or more it prints the batch shape instead, with `files` and `results`.
 
 ## Output file names
 

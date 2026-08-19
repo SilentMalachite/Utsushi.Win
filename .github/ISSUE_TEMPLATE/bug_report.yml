@@ -50,7 +50,7 @@ body:
     attributes:
       label: Utsushi の版数
       description: "`utsushi-cli --version` の出力。ZIP のファイル名でも構いません。"
-      placeholder: utsushi-cli 0.1.0
+      placeholder: utsushi-cli 0.2.0
     validations:
       required: true
 

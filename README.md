@@ -89,7 +89,7 @@ utsushi-cli doc.pdf -o out --pages 2,5 --json
 utsushi-cli C:\scans -o out --format jpeg --quality 85
 ```
 
-`--json` の形は、PDF が 1 つのときは v0.1.0 と同じです。
+`--json` の形は、PDF が 1 つのときは 1 ファイル分（`pages` を持つ形）です。
 2 つ以上のときは `files` / `results` を持つ一括処理用の形になります。
 
 ## 出力ファイル名
