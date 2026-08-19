@@ -128,4 +128,76 @@ int exitCodeFor(const RenderReport& report) {
     return report.failed > 0u ? exitSomeFailed : exitAllSucceeded;
 }
 
+// --- 複数 PDF（ADR 009）------------------------------------------------------
+
+std::string formatBatchJson(const BatchReport& report) {
+    std::string json;
+    json += "{\n";
+    json += "  \"files\": " + std::to_string(report.files) + ",\n";
+    json += "  \"succeededFiles\": " + std::to_string(report.succeededFiles) + ",\n";
+    json += "  \"failedFiles\": " + std::to_string(report.failedFiles) + ",\n";
+    json += "  \"requested\": " + std::to_string(report.requested) + ",\n";
+    json += "  \"succeeded\": " + std::to_string(report.succeeded) + ",\n";
+    json += "  \"failed\": " + std::to_string(report.failed) + ",\n";
+    json += "  \"canceled\": ";
+    json += report.canceled ? "true" : "false";
+    json += ",\n  \"results\": [";
+
+    bool first = true;
+    for (const BatchFileResult& file : report.results) {
+        json += first ? "\n" : ",\n";
+        first = false;
+
+        json += "    {\"input\": ";
+        appendJsonString(json, toUtf8(file.input.wstring()));
+        json += ", \"error\": ";
+        appendJsonString(json, errorName(file.openError));
+        json += ", \"hr\": " + std::to_string(file.hr);
+        json += ", \"report\": " + formatJson(file.report);
+        json += "}";
+    }
+
+    json += first ? "]\n}\n" : "\n  ]\n}\n";
+    return json;
+}
+
+std::wstring formatBatchSummary(const BatchReport& report) {
+    std::wstring text;
+    text += L"ファイル " + std::to_wstring(report.succeededFiles) + L" 成功 / ";
+    text += std::to_wstring(report.failedFiles) + L" 失敗 / 全 ";
+    text += std::to_wstring(report.files) + L" 件\n";
+    text += L"ページ 成功 " + std::to_wstring(report.succeeded);
+    text += L" / 失敗 " + std::to_wstring(report.failed);
+    text += L" / 要求 " + std::to_wstring(report.requested) + L" ページ";
+    if (report.canceled) {
+        text += L"（中止しました）";
+    }
+    text += L"\n";
+
+    for (const BatchFileResult& file : report.results) {
+        if (file.openError != ErrorCode::None) {
+            text += L"  " + file.input.filename().wstring() + L": " +
+                    messageFor(file.openError) + L"\n";
+            continue;
+        }
+        for (const PageResult& page : file.report.pages) {
+            if (page.error == ErrorCode::None) {
+                continue;
+            }
+            text += L"  " + file.input.filename().wstring() + L" の " +
+                    std::to_wstring(page.pageNumber) + L" ページ: " +
+                    messageFor(page.error) + L"\n";
+        }
+    }
+
+    return text;
+}
+
+int exitCodeFor(const BatchReport& report) {
+    if (report.canceled) {
+        return exitCanceled;
+    }
+    return (report.failed > 0u || report.failedFiles > 0u) ? exitSomeFailed : exitAllSucceeded;
+}
+
 } // namespace utsushi::cli

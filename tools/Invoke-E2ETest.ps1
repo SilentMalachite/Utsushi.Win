@@ -121,7 +121,41 @@ try {
     Check 'huge.pdf は一部失敗（1）' ($r.ExitCode -eq 1) "exit=$($r.ExitCode)"
     Check '  日本語で理由が出る' ($r.StdOut -match '大きすぎます')
 
-    # --- 6. 開始前エラー ---
+    # --- 6. JPEG 出力（ADR 008）---
+    $out6 = Join-Path $work 'jpeg'
+    $r = Invoke-Cli @((Join-Path $fixtures 'p9.pdf'), '-o', $out6, '--dpi', '96', '--format', 'jpeg')
+    $jpg = @(Get-ChildItem $out6 -Filter *.jpg | Sort-Object Name)
+    Check 'JPEG が 9 個できて拡張子が .jpg' `
+          ($r.ExitCode -eq 0 -and $jpg.Count -eq 9 -and $jpg[0].Name -eq 'p9_1.jpg') "count=$($jpg.Count)"
+    if ($jpg.Count -gt 0) {
+        $head = [System.IO.File]::ReadAllBytes($jpg[0].FullName)[0..1]
+        Check '  中身が JPEG（SOI マーカがある）' ($head[0] -eq 0xFF -and $head[1] -eq 0xD8)
+    }
+
+    $r = Invoke-Cli @((Join-Path $fixtures 'p1.pdf'), '-o', (Join-Path $work 'jpeg-bad'),
+                      '--format', 'jpeg', '--transparent')
+    Check 'JPEG と --transparent の併用は開始前エラー（2）' ($r.ExitCode -eq 2) "exit=$($r.ExitCode)"
+
+    # --- 7. 複数 PDF の一括処理（ADR 009）---
+    $batchIn = Join-Path $work 'batch-in'
+    New-Item -ItemType Directory -Path (Join-Path $batchIn 'sub') -Force | Out-Null
+    Copy-Item (Join-Path $fixtures 'p1.pdf') (Join-Path $batchIn 'one.pdf')
+    Copy-Item (Join-Path $fixtures 'p9.pdf') (Join-Path $batchIn 'sub\nine.pdf')
+
+    $batchOut = Join-Path $work 'batch-out'
+    $r = Invoke-Cli @($batchIn, '-o', $batchOut, '--dpi', '72', '--json')
+    $batchPng = @(Get-ChildItem $batchOut -Filter *.png | Sort-Object Name | ForEach-Object { $_.Name })
+    Check 'フォルダを渡すと配下の PDF を再帰的に変換する' `
+          ($r.ExitCode -eq 0 -and $batchPng.Count -eq 10) "count=$($batchPng.Count)"
+    Check '  stem は元のファイル名になる' `
+          (($batchPng -contains 'one_1.png') -and ($batchPng -contains 'nine_9.png'))
+    Check '  JSON にファイル単位の集計が出る' ($r.StdOut -match '"files":\s*2')
+    Check '  .tmp が残らない' (@(Get-ChildItem $batchOut -Filter *.tmp).Count -eq 0)
+
+    $r = Invoke-Cli @($batchIn, '-o', (Join-Path $work 'batch-stem'), '--stem', 'doc')
+    Check '複数入力で --stem を指定すると開始前エラー（2）' ($r.ExitCode -eq 2) "exit=$($r.ExitCode)"
+
+    # --- 8. 開始前エラー ---
     $r = Invoke-Cli @((Join-Path $repoRoot 'does-not-exist.pdf'), '-o', (Join-Path $work 'none'))
     Check '存在しないファイルは開始前エラー（2）' ($r.ExitCode -eq 2) "exit=$($r.ExitCode)"
 

@@ -6,6 +6,7 @@
 
 #include "CommandLine.h"
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -34,7 +35,7 @@ TEST_CASE("CLI: 入力と出力先だけで解析できる", "[cli]") {
     const auto result = parseCommandLine(minimal);
 
     REQUIRE(result.ok);
-    REQUIRE(result.options.input == L"in.pdf");
+    REQUIRE(result.options.inputs == std::vector<std::filesystem::path>{L"in.pdf"});
     REQUIRE(result.options.outputDir == L"out");
 }
 
@@ -196,10 +197,28 @@ TEST_CASE("CLI: 出力先が無ければエラー", "[cli][error]") {
     REQUIRE_FALSE(result.ok);
 }
 
-TEST_CASE("CLI: 入力を 2 つ指定するとエラー", "[cli][error]") {
-    const auto result = parseCommandLine({L"a.pdf", L"b.pdf", L"-o", L"out"});
+TEST_CASE("CLI: 入力を何個でも並べられる", "[cli][batch]") {
+    // v0.1.0 では 2 つ目をエラーにしていた。ADR 009 で一括処理に対応したので受け付ける。
+    const auto result = parseCommandLine({L"a.pdf", L"b.pdf", L"folder", L"-o", L"out"});
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.inputs.size() == 3u);
+    REQUIRE(result.options.inputs[2] == L"folder");
+}
+
+TEST_CASE("CLI: 入力が複数のとき --stem は使えない", "[cli][batch][error]") {
+    // 全ファイルが同じ名前になってしまう（ADR 009）。
+    const auto result = parseCommandLine({L"a.pdf", L"b.pdf", L"-o", L"out", L"--stem", L"doc"});
 
     REQUIRE_FALSE(result.ok);
+    REQUIRE_FALSE(result.errorMessage.empty());
+}
+
+TEST_CASE("CLI: 入力が 1 つなら --stem は使える", "[cli][batch]") {
+    const auto result = parseCommandLine({L"a.pdf", L"-o", L"out", L"--stem", L"doc"});
+
+    REQUIRE(result.ok);
+    REQUIRE(result.options.naming.stem == L"doc");
 }
 
 TEST_CASE("CLI: 不明なオプションはエラー", "[cli][error]") {
@@ -226,7 +245,7 @@ TEST_CASE("CLI: オプションの順序は問わない", "[cli]") {
     const auto result = parseCommandLine({L"-o", L"out", L"--dpi", L"200", L"in.pdf"});
 
     REQUIRE(result.ok);
-    REQUIRE(result.options.input == L"in.pdf");
+    REQUIRE(result.options.inputs == std::vector<std::filesystem::path>{L"in.pdf"});
     REQUIRE(result.options.outputDir == L"out");
     REQUIRE(result.options.render.dpi == 200.0);
 }

@@ -73,6 +73,7 @@
     <!-- CLI の引数解析は純粋関数なので、UtsushiCli の実装をそのままコンパイルして試験する（§5.2）。 -->
     <ClCompile Include="$(UtsushiRoot)src\UtsushiCli\CommandLine.cpp" />
     <ClCompile Include="$(UtsushiRoot)src\UtsushiCli\Report.cpp" />
+    <ClCompile Include="BatchTests.cpp" />
     <ClCompile Include="CommandLineTests.cpp" />
     <ClCompile Include="ConcurrencyTests.cpp" />
     <ClCompile Include="ReportTests.cpp" />

@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "utsushi/Batch.h"
 #include "utsushi/Types.h"
 
 namespace utsushi::cli {
@@ -29,5 +30,13 @@ std::string formatJson(const RenderReport& report);
 std::wstring formatSummary(const RenderReport& report);
 
 int exitCodeFor(const RenderReport& report);
+
+// --- 複数 PDF（ADR 009）------------------------------------------------------
+//
+// PDF が 1 つのときは上の単一形式をそのまま使う。v0.1.0 の --json 出力を変えないため。
+
+std::string  formatBatchJson(const BatchReport& report);
+std::wstring formatBatchSummary(const BatchReport& report);
+int          exitCodeFor(const BatchReport& report);
 
 } // namespace utsushi::cli

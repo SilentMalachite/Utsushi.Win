@@ -39,8 +39,13 @@
 ## 使い方（CLI）
 
 ```
-utsushi-cli <input.pdf> -o <outdir> [オプション]
+utsushi-cli <input.pdf|フォルダ> ... -o <outdir> [オプション]
 ```
+
+入力は PDF でもフォルダでも、いくつでも並べられます。フォルダを渡すと配下の PDF を
+再帰的に探します（シンボリックリンクは辿りません。上限 1000 件）。
+複数の PDF を変換すると、出力は 1 つのフォルダに集まり、ファイル名の先頭は元の PDF の名前になります
+（`a.pdf` → `a_01.png`）。そのため `--stem` は PDF が 1 つのときだけ使えます。
 
 | オプション | 説明 |
 |---|---|
@@ -67,7 +72,13 @@ utsushi-cli doc.pdf -o out --dpi 150
 
 # 例: 2 ページ目と 5 ページ目だけを取り出し、結果を JSON で受け取る
 utsushi-cli doc.pdf -o out --pages 2,5 --json
+
+# 例: フォルダの中の PDF をまとめて JPEG にする
+utsushi-cli C:\scans -o out --format jpeg --quality 85
 ```
+
+`--json` の形は、PDF が 1 つのときは v0.1.0 と同じです。
+2 つ以上のときは `files` / `results` を持つ一括処理用の形になります。
 
 ## 出力ファイル名
 

@@ -14,6 +14,7 @@
 
 #include "CommandLine.h"
 #include "Report.h"
+#include "utsushi/Batch.h"
 #include "utsushi/Errors.h"
 #include "utsushi/PageRange.h"
 #include "utsushi/PdfRenderer.h"
@@ -54,14 +55,14 @@ int startupError(const std::wstring& message) {
 }
 
 // 入力と同じフォルダへ同じ stem で書き出すと、入力 PDF と紛らわしい（§4.5）。
-void warnIfOutputCollides(const CliOptions& options) {
+void warnIfOutputCollides(const CliOptions& options, const std::filesystem::path& input) {
     std::error_code ec;
-    const auto inputDir = std::filesystem::absolute(options.input, ec).parent_path();
+    const auto inputDir = std::filesystem::absolute(input, ec).parent_path();
     const auto outDir   = std::filesystem::absolute(options.outputDir, ec);
     if (ec || inputDir != outDir) {
         return;
     }
-    if (options.naming.stem == options.input.stem().wstring()) {
+    if (options.naming.stem == input.stem().wstring()) {
         writeErr(L"警告: 入力 PDF と同じフォルダに同じ名前で出力します。\n");
     }
 }
@@ -83,16 +84,17 @@ void reportProgress(const RenderProgress& progress) {
              std::to_wstring(progress.total) + L" ページ");
 }
 
-int run(const CliOptions& optionsIn) {
+// PDF が 1 つのときの経路。--json の出力は v0.1.0 から変えない（ADR 009）。
+int runSingle(const CliOptions& optionsIn, const std::filesystem::path& input) {
     CliOptions options = optionsIn;
 
     // stem が空なら入力ファイルの stem を使う（§4.2）。
     if (options.naming.stem.empty()) {
-        options.naming.stem = options.input.stem().wstring();
+        options.naming.stem = input.stem().wstring();
     }
-    warnIfOutputCollides(options);
+    warnIfOutputCollides(options, input);
 
-    const auto opened = openPdf(options.input, options.password);
+    const auto opened = openPdf(input, options.password);
     if (opened.error != ErrorCode::None) {
         return startupError(messageFor(opened.error));
     }
@@ -119,6 +121,64 @@ int run(const CliOptions& optionsIn) {
     }
 
     return exitCodeFor(report);
+}
+
+void reportBatchProgress(const BatchProgress& progress) {
+    writeErr(L"\r[" + std::to_wstring(progress.fileIndex) + L"/" +
+             std::to_wstring(progress.fileCount) + L"] " +
+             progress.currentFile.filename().wstring() + L" " +
+             std::to_wstring(progress.page.completed) + L" / " +
+             std::to_wstring(progress.page.total) + L" ページ      ");
+}
+
+// PDF が 2 つ以上のときの経路（ADR 009）。
+int runBatchMode(const CliOptions& options, const std::vector<std::filesystem::path>& files) {
+    // 別フォルダの同名 PDF は出力先で衝突する。止めずに伝える（ADR 009）。
+    for (const auto& stem : duplicateStems(files)) {
+        writeErr(L"警告: 同じ名前の PDF が複数あります（" + stem +
+                 L"）。出力名が衝突します。\n");
+    }
+
+    ::SetConsoleCtrlHandler(consoleCtrlHandler, TRUE);
+
+    const BatchProgressCallback onProgress =
+        options.json ? BatchProgressCallback{} : reportBatchProgress;
+
+    const auto report = runBatch(files, options.password, options.outputDir, options.render,
+                                 options.naming, options.pageSpec, options.overwrite,
+                                 g_cancellation.get_token(), onProgress);
+
+    if (!options.json) {
+        writeErr(L"\n");
+        writeOut(formatBatchSummary(report));
+    } else {
+        std::fputs(formatBatchJson(report).c_str(), stdout);
+        std::fflush(stdout);
+    }
+
+    return exitCodeFor(report);
+}
+
+int run(const CliOptions& options) {
+    const auto collected = collectPdfFiles(options.inputs);
+    if (collected.tooMany) {
+        return startupError(L"PDF が多すぎます（上限 " + std::to_wstring(collected.limit) +
+                            L" 件）。対象を絞ってください。");
+    }
+    if (collected.files.empty()) {
+        return startupError(L"変換できる PDF が見つかりませんでした。");
+    }
+
+    if (collected.files.size() == 1u) {
+        return runSingle(options, collected.files.front());
+    }
+
+    // フォルダを 1 つ渡した結果が複数になることもあるので、ここでもう一度見る（ADR 009）。
+    if (!options.naming.stem.empty()) {
+        return startupError(L"--stem は PDF が 1 つのときだけ使えます。"
+                            L"複数のときは元のファイル名を使います。");
+    }
+    return runBatchMode(options, collected.files);
 }
 
 } // namespace

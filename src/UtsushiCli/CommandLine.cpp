@@ -73,7 +73,7 @@ std::wstring usageText() {
         L"utsushi-cli — 複数ページ PDF を PNG / JPEG に変換する\n"
         L"\n"
         L"使い方:\n"
-        L"  utsushi-cli <input.pdf> -o <outdir> [オプション]\n"
+        L"  utsushi-cli <input.pdf|フォルダ> ... -o <outdir> [オプション]\n"
         L"\n"
         L"解像度（いずれか 1 つ。既定は --dpi 150）:\n"
         L"  --dpi <値>            DPI を指定する\n"
@@ -270,16 +270,18 @@ CliParseResult parseCommandLine(const std::vector<std::wstring>& args) {
         return failure(L"--transparent は PNG のときだけ使えます。JPEG は透過を持てません。");
     }
     if (positionals.empty()) {
-        return failure(L"入力 PDF を指定してください。");
-    }
-    if (positionals.size() > 1) {
-        return failure(L"入力 PDF は 1 つだけ指定してください: " + positionals[1]);
+        return failure(L"入力 PDF またはフォルダを指定してください。");
     }
     if (result.options.outputDir.empty()) {
         return failure(L"出力先フォルダを -o で指定してください。");
     }
+    // 複数入力では全ファイルが同じ名前になってしまう（ADR 009）。
+    if (positionals.size() > 1 && !result.options.naming.stem.empty()) {
+        return failure(L"--stem は入力が 1 つのときだけ使えます。"
+                       L"複数のときは元のファイル名を使います。");
+    }
 
-    result.options.input = positionals.front();
+    result.options.inputs.assign(positionals.begin(), positionals.end());
     return result;
 }
 

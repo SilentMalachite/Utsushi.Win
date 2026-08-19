@@ -41,8 +41,13 @@ Settings are remembered in `%LOCALAPPDATA%\Utsushi\settings.json`.
 ## Using the CLI
 
 ```
-utsushi-cli <input.pdf> -o <outdir> [options]
+utsushi-cli <input.pdf|folder> ... -o <outdir> [options]
 ```
+
+You can pass any number of PDFs and folders. Folders are searched recursively
+(symlinks are not followed; the limit is 1000 files). When more than one PDF is converted,
+every image goes into the same output folder and each file name starts with the source PDF's
+name (`a.pdf` → `a_01.png`), so `--stem` is only accepted for a single PDF.
 
 | Option | Meaning |
 |---|---|
@@ -70,7 +75,13 @@ utsushi-cli doc.pdf -o out --dpi 150
 
 # Extract only pages 2 and 5, and read the result as JSON
 utsushi-cli doc.pdf -o out --pages 2,5 --json
+
+# Convert every PDF under a folder to JPEG
+utsushi-cli C:\scans -o out --format jpeg --quality 85
 ```
+
+For a single PDF, `--json` prints exactly what v0.1.0 printed. For two or more it prints the
+batch shape instead, with `files` and `results`.
 
 ## Output file names
 

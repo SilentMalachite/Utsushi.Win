@@ -19,8 +19,9 @@ inline RenderOptions defaultRenderOptions() {
 }
 
 struct CliOptions {
-    std::filesystem::path input;
-    std::filesystem::path outputDir;
+    // 入力はファイルでもフォルダでもよく、何個でも並べられる（ADR 009）。
+    std::vector<std::filesystem::path> inputs;
+    std::filesystem::path              outputDir;
 
     RenderOptions   render = defaultRenderOptions();
     NamingOptions   naming{};

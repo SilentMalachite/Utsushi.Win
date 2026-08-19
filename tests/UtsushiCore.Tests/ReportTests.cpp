@@ -163,3 +163,79 @@ TEST_CASE("exitCodeFor: キャンセルは 130 で、失敗より優先される
 
     REQUIRE(exitCodeFor(report) == exitCanceled);
 }
+
+// --- 複数 PDF（ADR 009）------------------------------------------------------
+
+namespace {
+
+utsushi::BatchReport sampleBatch() {
+    utsushi::BatchReport report{};
+    report.files          = 2;
+    report.succeededFiles = 1;
+    report.failedFiles    = 1;
+    report.requested      = 3;
+    report.succeeded      = 2;
+    report.failed         = 1;
+
+    utsushi::BatchFileResult good{};
+    good.input             = LR"(C:\in\good.pdf)";
+    good.report.requested  = 2;
+    good.report.succeeded  = 2;
+    good.report.pages.push_back(utsushi::PageResult{1u, LR"(C:\out\good_1.png)", {10u, 20u}});
+    good.report.pages.push_back(utsushi::PageResult{2u, LR"(C:\out\good_2.png)", {10u, 20u}});
+
+    utsushi::BatchFileResult broken{};
+    broken.input     = LR"(C:\in\broken.pdf)";
+    broken.openError = utsushi::ErrorCode::NotAPdf;
+
+    report.results.push_back(good);
+    report.results.push_back(broken);
+    return report;
+}
+
+} // namespace
+
+TEST_CASE("formatBatchJson: ファイル単位の集計が入る", "[cli][report][batch]") {
+    const auto json = utsushi::cli::formatBatchJson(sampleBatch());
+
+    REQUIRE(json.find("\"files\": 2") != std::string::npos);
+    REQUIRE(json.find("\"succeededFiles\": 1") != std::string::npos);
+    REQUIRE(json.find("\"failedFiles\": 1") != std::string::npos);
+    REQUIRE(json.find("\"requested\": 3") != std::string::npos);
+}
+
+TEST_CASE("formatBatchJson: ファイルごとの結果が入る", "[cli][report][batch]") {
+    const auto json = utsushi::cli::formatBatchJson(sampleBatch());
+
+    REQUIRE(json.find("good.pdf") != std::string::npos);
+    REQUIRE(json.find("broken.pdf") != std::string::npos);
+    REQUIRE(json.find("\"error\": \"NotAPdf\"") != std::string::npos);
+    REQUIRE(json.find("good_1.png") != std::string::npos);
+}
+
+TEST_CASE("formatBatchJson: 0 件でも壊れない", "[cli][report][batch]") {
+    const auto json = utsushi::cli::formatBatchJson(utsushi::BatchReport{});
+
+    REQUIRE(json.find("\"results\": []") != std::string::npos);
+}
+
+TEST_CASE("formatBatchSummary: ファイル数とページ数の両方が出る", "[cli][report][batch]") {
+    const auto text = utsushi::cli::formatBatchSummary(sampleBatch());
+
+    REQUIRE(text.find(L"ファイル") != std::wstring::npos);
+    REQUIRE(text.find(L"ページ") != std::wstring::npos);
+    REQUIRE(text.find(L"broken.pdf") != std::wstring::npos);
+}
+
+TEST_CASE("exitCodeFor: 開けないファイルがあれば一部失敗", "[cli][report][batch]") {
+    REQUIRE(utsushi::cli::exitCodeFor(sampleBatch()) == utsushi::cli::exitSomeFailed);
+
+    utsushi::BatchReport allGood{};
+    allGood.files          = 1;
+    allGood.succeededFiles = 1;
+    REQUIRE(utsushi::cli::exitCodeFor(allGood) == utsushi::cli::exitAllSucceeded);
+
+    utsushi::BatchReport canceled{};
+    canceled.canceled = true;
+    REQUIRE(utsushi::cli::exitCodeFor(canceled) == utsushi::cli::exitCanceled);
+}
