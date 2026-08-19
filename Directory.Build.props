@@ -13,10 +13,15 @@
     <!-- x64 のみをサポートする（CLAUDE.md §7 Phase 0）。 -->
     <Platforms>x64</Platforms>
 
-    <!-- 実測値に基づく（ADR 001）。最低動作は Windows 10 1809 = 10.0.17763.0。 -->
-    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
-    <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>
-    <PlatformToolset>v145</PlatformToolset>
+    <!--
+      実測値に基づく（ADR 001）。最低動作は Windows 10 1809 = 10.0.17763.0。
+      CI（GitHub Actions）では Visual Studio の版が手元と異なりうるので、
+      いずれもコマンドラインから上書きできるようにしておく。
+    -->
+    <WindowsTargetPlatformVersion Condition="'$(WindowsTargetPlatformVersion)'==''">10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion Condition="'$(WindowsTargetPlatformMinVersion)'==''">10.0.17763.0</WindowsTargetPlatformMinVersion>
+    <PlatformToolset Condition="'$(PlatformToolset)'=='' and '$(VisualStudioVersion)'&gt;='18.0'">v145</PlatformToolset>
+    <PlatformToolset Condition="'$(PlatformToolset)'==''">v143</PlatformToolset>
 
     <!-- NuGet はバージョン集中管理（Directory.Packages.props）に一本化する。 -->
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>

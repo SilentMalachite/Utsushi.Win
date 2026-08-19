@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: チェックアウト
+        uses: actions/checkout@v4
+
+      - name: MSBuild を用意する
+        uses: microsoft/setup-msbuild@v2
+
+      # Catch2 は vcpkg マニフェストから取る（CLAUDE.md §2.1）。
+      # ランナーには VCPKG_INSTALLATION_ROOT があるので Restore-Vcpkg.ps1 がそれを使う。
+      - name: vcpkg のキャッシュ
+        uses: actions/cache@v4
+        with:
+          path: vcpkg_installed
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+
+      - name: 依存を復元する（Catch2）
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\Restore-Vcpkg.ps1
+
+      - name: 依存を復元する（NuGet）
+        run: msbuild Utsushi.sln /t:Restore /p:Configuration=Release /p:Platform=x64 /v:minimal
+
+      # 警告は Directory.Build.props の /WX でエラーになる。
+      - name: ビルド
+        run: msbuild Utsushi.sln /p:Configuration=Release /p:Platform=x64 /v:minimal
+
+      - name: 単体テスト
+        run: .\build\bin\x64\Release\UtsushiCore.Tests.exe
+
+      - name: UtsushiCore が WinRT に依存していないことを確かめる
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-CoreIsWinRTFree.ps1
+
+      - name: テスト用 PDF を生成する
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\New-FixturePdf.ps1
+
+      - name: CLI の E2E 検証
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\Invoke-E2ETest.ps1
+
+      # 配布物の組み立て。GUI の起動確認はデスクトップセッションが要るので CI では飛ばす。
+      - name: 配布用 ZIP を作る
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\New-ReleasePackage.ps1 -SkipBuild -SkipSmokeTest
+
+      - name: 成果物をアップロードする
+        uses: actions/upload-artifact@v4
+        with:
+          name: Utsushi-win-x64
+          path: build/dist/*.zip
+          if-no-files-found: error
+
+      - name: 失敗したときのビルドログ
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            build/obj/**/*.log
+            build/obj/**/*.tlog
+          if-no-files-found: ignore

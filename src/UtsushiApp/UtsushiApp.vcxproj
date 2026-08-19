@@ -25,6 +25,7 @@
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
 
+
     <!--
       ApplicationType=Windows Store のため TargetPlatformIdentifier が UAP になり、
       NuGet の復元結果（native,Version=v0.0）とビルド時の期待値（UAP,Version=v10.0）が
