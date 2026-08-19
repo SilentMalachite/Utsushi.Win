@@ -64,7 +64,7 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\New-ReleasePackage.ps1 -SkipBuild -SkipSmokeTest
 
       - name: 成果物をアップロードする
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Utsushi-win-x64
           path: build/dist/*.zip
@@ -72,7 +72,7 @@ jobs:
 
       - name: 失敗したときのビルドログ
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs
           path: |
